@@ -32,7 +32,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
         description={`${total} chambres au total. Filtrez par type, vue ou statut.`}
         actions={
           <>
-            <Link href="/chambres/plan" className="btn-secondary">Plan des étages</Link>
+            <Link href="/chambres/plan" className="btn-secondary">Vue par étage</Link>
             <Link href="/chambres/nouvelle" className="btn-primary">+ Nouvelle chambre</Link>
           </>
         }

@@ -8,8 +8,8 @@ const links = [
   { href: "/", label: "Tableau de bord", icon: "◧" },
   { href: "/hotel", label: "Fiche hôtel", icon: "⌂" },
   { href: "/types-chambres", label: "Types de chambres", icon: "▦" },
-  { href: "/chambres/plan", label: "Plan des étages", icon: "▤" },
-  { href: "/chambres", label: "Liste des chambres", icon: "▢" },
+  { href: "/plans", label: "Plans des étages", icon: "▤" },
+  { href: "/chambres", label: "Chambres", icon: "▢" },
   { href: "/tarifs", label: "Tarifs et saisons", icon: "€" },
   { href: "/tarifs/conditions", label: "Offres et annulation", icon: "✓" },
   { href: "/tarifs/simulateur", label: "Simulateur de prix", icon: "∑" },
@@ -17,7 +17,7 @@ const links = [
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
-  if (href === "/chambres") return pathname.startsWith("/chambres") && !pathname.startsWith("/chambres/plan");
+  if (href === "/chambres") return pathname.startsWith("/chambres");
   if (href === "/tarifs") return pathname === "/tarifs" || pathname.startsWith("/tarifs/saisons");
   if (href === "/tarifs/conditions")
     return ["/tarifs/conditions", "/tarifs/offres", "/tarifs/annulation"].some((p) => pathname.startsWith(p));
@@ -69,7 +69,7 @@ function Brand({ hotelName }: { hotelName: string }) {
 
 export function Sidebar({ hotelName }: { hotelName: string }) {
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-8 bg-stone-900 px-4 py-6 lg:flex">
+    <aside className="fixed inset-y-0 left-0 hidden w-64 print:hidden flex-col gap-8 bg-stone-900 px-4 py-6 lg:flex">
       <div className="px-3">
         <Brand hotelName={hotelName} />
       </div>
@@ -82,7 +82,7 @@ export function MobileBar({ hotelName }: { hotelName: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-stone-900 px-4 py-3 lg:hidden">
+      <header className="sticky top-0 z-30 flex print:hidden items-center justify-between bg-stone-900 px-4 py-3 lg:hidden">
         <Brand hotelName={hotelName} />
         <button
           type="button"

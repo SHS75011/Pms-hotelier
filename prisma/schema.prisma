@@ -88,6 +88,9 @@ model Room {
   view        RoomView @default(RUE)
   /// Surface propre à la chambre, si elle diffère de celle du type
   sizeM2      Int?
+  /// Position sur le plan de l'étage : côté du couloir et ordre de gauche à droite
+  planSide    PlanSide @default(TOP)
+  planOrder   Int      @default(0)
   /// Accessible aux personnes à mobilité réduite
   accessible  Boolean  @default(false)
   smoking     Boolean  @default(false)
@@ -173,4 +176,46 @@ model RatePlan {
   cancellationPolicy   CancellationPolicy @relation(fields: [cancellationPolicyId], references: [id], onDelete: Restrict)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
+}
+
+/// Côté d'un élément sur le plan d'étage : rangée du haut ou du bas le long du couloir,
+/// ou colonne d'extrémité à gauche ou à droite (escaliers, locaux techniques…).
+enum PlanSide {
+  TOP
+  BOTTOM
+  LEFT
+  RIGHT
+}
+
+enum SpaceKind {
+  ESCALIER
+  ASCENSEUR
+  SORTIE
+  TECHNIQUE
+  RANGEMENT
+  ACCUEIL
+  RESTAURATION
+  BIEN_ETRE
+  PERSONNEL
+  BUREAU
+}
+
+/// Espace non vendable d'un étage (escalier, local technique, réception, piscine…).
+model Space {
+  id         Int       @id @default(autoincrement())
+  /// Étage : -1 = sous-sol, 0 = rez-de-chaussée
+  floor      Int
+  name       String
+  kind       SpaceKind
+  planSide   PlanSide  @default(TOP)
+  planOrder  Int       @default(0)
+  /// Largeur relative sur le plan (une chambre de 20 m² vaut 20)
+  planWidth  Int       @default(20)
+  /// Issue utilisable pour l'évacuation (escalier protégé, porte de sortie)
+  isExit     Boolean   @default(false)
+  notes      String    @default("")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([floor])
 }

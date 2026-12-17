@@ -3,18 +3,11 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { viewLabels } from "@/lib/format";
+import { typePalette } from "@/lib/plan";
 
-export const metadata: Metadata = { title: "Plan des étages" };
+export const metadata: Metadata = { title: "Chambres par étage" };
 
-// Une couleur par type de chambre, dans l'ordre d'affichage des types.
-const palette = [
-  { tile: "bg-sky-50 ring-sky-300 text-sky-900", dot: "bg-sky-400" },
-  { tile: "bg-emerald-50 ring-emerald-300 text-emerald-900", dot: "bg-emerald-400" },
-  { tile: "bg-amber-50 ring-amber-300 text-amber-900", dot: "bg-amber-400" },
-  { tile: "bg-violet-50 ring-violet-300 text-violet-900", dot: "bg-violet-400" },
-  { tile: "bg-rose-50 ring-rose-300 text-rose-900", dot: "bg-rose-400" },
-  { tile: "bg-teal-50 ring-teal-300 text-teal-900", dot: "bg-teal-400" },
-];
+const palette = typePalette;
 
 function floorLabel(floor: number) {
   if (floor === 0) return "Rez-de-chaussée";
@@ -33,9 +26,14 @@ export default async function FloorPlanPage() {
   return (
     <>
       <PageHeader
-        title="Plan des étages"
+        title="Chambres par étage"
         description={`${rooms.length} chambres sur ${floors.length} étages. Touchez une chambre pour la modifier.`}
-        actions={<Link href="/chambres" className="btn-secondary">Vue en liste</Link>}
+        actions={
+          <>
+            <Link href="/chambres" className="btn-secondary">Vue en liste</Link>
+            <Link href="/plans" className="btn-primary">Plans des étages</Link>
+          </>
+        }
       />
 
       <div className="card mb-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">

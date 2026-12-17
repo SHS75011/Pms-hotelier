@@ -2,6 +2,7 @@ import type { Room, RoomType } from "@prisma/client";
 import { ActionForm, type FormState } from "@/components/action-form";
 import { CheckboxField, FormSection, SelectField, TextArea, TextField } from "@/components/fields";
 import { viewLabels } from "@/lib/format";
+import { planSideLabels } from "@/lib/plan";
 
 export function RoomForm({
   action,
@@ -43,6 +44,23 @@ export function RoomForm({
           name="connectingRoom"
           defaultValue={room?.connectingRoom}
           hint="Numéro de la chambre reliée, si elle existe."
+        />
+      </FormSection>
+
+      <FormSection title="Position sur le plan d'étage">
+        <SelectField
+          label="Emplacement"
+          name="planSide"
+          defaultValue={room?.planSide ?? "TOP"}
+          options={Object.entries(planSideLabels).map(([value, label]) => ({ value, label }))}
+        />
+        <TextField
+          label="Ordre"
+          name="planOrder"
+          type="number"
+          min={0}
+          defaultValue={room?.planOrder ?? 0}
+          hint="De gauche à droite : 10, 20, 30…"
         />
       </FormSection>
 

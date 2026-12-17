@@ -1,12 +1,13 @@
 // Données de démonstration : un boutique hôtel fictif de 60 chambres à Paris 14e.
 // Lancer avec : npm run db:seed (efface et recrée toutes les données).
-import { PrismaClient, type BedType, type RoomView } from "@prisma/client";
+import { PrismaClient, type BedType, type RoomView, type SpaceKind } from "@prisma/client";
 
 const prisma = new PrismaClient();
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 const eur = (n: number) => Math.round(n * 100);
 
 async function main() {
+  await prisma.space.deleteMany();
   await prisma.ratePlan.deleteMany();
   await prisma.cancellationPolicy.deleteMany();
   await prisma.seasonRate.deleteMany();
@@ -124,24 +125,92 @@ async function main() {
     "606": { view: "TOITS", features: ["Terrasse 10 m²"], sizeM2: 47 },
     "607": { view: "TOITS", features: ["Terrasse 12 m²"], sizeM2: 49, notes: "Peut former un appartement familial avec la 606." },
   };
+  // Disposition le long du couloir : rangée du haut côté rue, rangée du bas côté cour,
+  // de gauche à droite. Les chambres communicantes sont voisines sur le même côté.
+  // « ASC » marque l'emplacement de l'ascenseur dans la rangée du bas.
+  const layout: Record<number, { top: string[]; bottom: string[] }> = {
+    1: { top: ["01", "02", "03", "04", "05", "06"], bottom: ["07", "08", "09", "ASC", "10", "11", "12"] },
+    2: { top: ["01", "02", "03", "04", "05", "06"], bottom: ["07", "08", "09", "ASC", "10", "11", "12"] },
+    3: { top: ["01", "02", "03", "04", "05", "06"], bottom: ["07", "08", "09", "ASC", "10", "11", "12"] },
+    4: { top: ["01", "02", "03", "04", "05", "06"], bottom: ["07", "ASC", "08", "09"] },
+    5: { top: ["01", "02", "03", "04", "05", "06"], bottom: ["07", "ASC", "08"] },
+    6: { top: ["05", "06", "07"], bottom: ["01", "02", "ASC", "03", "04"] },
+  };
   for (const [floorStr, codes] of Object.entries(floorPlan)) {
     const floor = Number(floorStr);
+    const position = (suffix: string) => {
+      const top = layout[floor].top.indexOf(suffix);
+      if (top >= 0) return { planSide: "TOP" as const, planOrder: (top + 1) * 10 };
+      return { planSide: "BOTTOM" as const, planOrder: (layout[floor].bottom.indexOf(suffix) + 1) * 10 };
+    };
     for (const [i, code] of codes.entries()) {
-      const number = `${floor}${String(i + 1).padStart(2, "0")}`;
+      const suffix = String(i + 1).padStart(2, "0");
+      const number = `${floor}${suffix}`;
       const sp = specifics[number] ?? {};
+      const pos = position(suffix);
       // Les Classiques font 18 ou 19 m² selon leur position.
       const size = sp.sizeM2 ?? (code === "CLA" ? (i % 2 === 0 ? 19 : 18) : null);
       await prisma.room.create({
         data: {
           number, floor, roomTypeId: typeByCode[code].id,
-          view: sp.view ?? ((i + 1) % 2 === 1 ? "RUE" : "COUR"),
-          sizeM2: size,
+          view: sp.view ?? (pos.planSide === "TOP" ? "RUE" : "COUR"),
+          sizeM2: size, ...pos,
           accessible: sp.accessible ?? false, connectingRoom: connectedTo[number] ?? null,
           features: sp.features ?? [], notes: sp.notes ?? "", active: sp.active ?? true,
         },
       });
     }
   }
+
+  // Espaces communs et locaux de service. Chaque étage a deux escaliers aux extrémités
+  // (issues d'évacuation), un ascenseur, un placard technique et un local de rangement.
+  type SpaceSeed = {
+    floor: number; name: string; kind: SpaceKind; planSide: "TOP" | "BOTTOM" | "LEFT" | "RIGHT";
+    planOrder: number; planWidth?: number; isExit?: boolean; notes?: string;
+  };
+  const spaces: SpaceSeed[] = [];
+  for (let floor = -1; floor <= 6; floor++) {
+    spaces.push(
+      { floor, name: "Escalier A", kind: "ESCALIER", planSide: "LEFT", planOrder: 10, planWidth: 30, isExit: true },
+      { floor, name: "Placard technique", kind: "TECHNIQUE", planSide: "LEFT", planOrder: 20, planWidth: 12 },
+      { floor, name: "Escalier B", kind: "ESCALIER", planSide: "RIGHT", planOrder: 10, planWidth: 30, isExit: true },
+      { floor, name: floor >= 1 ? "Office d'étage (rangement)" : "Rangement", kind: "RANGEMENT", planSide: "RIGHT", planOrder: 20, planWidth: 12 },
+    );
+  }
+  for (const [floorStr, l] of Object.entries(layout)) {
+    spaces.push({ floor: Number(floorStr), name: "Ascenseur", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: (l.bottom.indexOf("ASC") + 1) * 10, planWidth: 13 });
+  }
+  // Rez-de-chaussée
+  spaces.push(
+    { floor: 0, name: "Entrée principale", kind: "SORTIE", planSide: "TOP", planOrder: 5, planWidth: 16, isExit: true },
+    { floor: 0, name: "Lobby", kind: "ACCUEIL", planSide: "TOP", planOrder: 10, planWidth: 60 },
+    { floor: 0, name: "Réception", kind: "ACCUEIL", planSide: "TOP", planOrder: 20, planWidth: 25 },
+    { floor: 0, name: "Back-office réception", kind: "BUREAU", planSide: "TOP", planOrder: 30, planWidth: 18 },
+    { floor: 0, name: "Bureau du directeur", kind: "BUREAU", planSide: "TOP", planOrder: 40, planWidth: 16 },
+    { floor: 0, name: "Bar", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 10, planWidth: 35 },
+    { floor: 0, name: "Salle du petit-déjeuner", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 20, planWidth: 55 },
+    { floor: 0, name: "Ascenseur", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: 25, planWidth: 13 },
+    { floor: 0, name: "Salle modulable", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 30, planWidth: 30, notes: "Extension de la salle du petit-déjeuner ou salle de réunion." },
+    { floor: 0, name: "Cuisine petit-déjeuner", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 40, planWidth: 25 },
+    { floor: 0, name: "Sortie cour", kind: "SORTIE", planSide: "BOTTOM", planOrder: 50, planWidth: 14, isExit: true },
+  );
+  // Sous-sol
+  spaces.push(
+    { floor: -1, name: "Piscine", kind: "BIEN_ETRE", planSide: "TOP", planOrder: 10, planWidth: 80 },
+    { floor: -1, name: "Cabine de massage 1", kind: "BIEN_ETRE", planSide: "TOP", planOrder: 20, planWidth: 14 },
+    { floor: -1, name: "Cabine de massage 2", kind: "BIEN_ETRE", planSide: "TOP", planOrder: 30, planWidth: 14 },
+    { floor: -1, name: "Vestiaire 1", kind: "PERSONNEL", planSide: "TOP", planOrder: 40, planWidth: 14 },
+    { floor: -1, name: "Vestiaire 2", kind: "PERSONNEL", planSide: "TOP", planOrder: 50, planWidth: 14 },
+    { floor: -1, name: "Économat", kind: "RANGEMENT", planSide: "BOTTOM", planOrder: 10, planWidth: 18 },
+    { floor: -1, name: "Réserve gouvernante", kind: "RANGEMENT", planSide: "BOTTOM", planOrder: 20, planWidth: 16 },
+    { floor: -1, name: "Bureau de la gouvernante", kind: "BUREAU", planSide: "BOTTOM", planOrder: 30, planWidth: 14 },
+    { floor: -1, name: "Ascenseur", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: 35, planWidth: 13 },
+    { floor: -1, name: "Lingerie", kind: "PERSONNEL", planSide: "BOTTOM", planOrder: 40, planWidth: 22 },
+    { floor: -1, name: "Salle de repos et repas du personnel", kind: "PERSONNEL", planSide: "BOTTOM", planOrder: 50, planWidth: 30 },
+  );
+  await prisma.space.createMany({
+    data: spaces.map((sp) => ({ ...sp, planWidth: sp.planWidth ?? 20, isExit: sp.isExit ?? false, notes: sp.notes ?? "" })),
+  });
 
   // Saisons parisiennes : coefficient appliqué au tarif de base, arrondi à 5 €.
   // À Paris, le week-end est plutôt plus calme que la semaine (clientèle d'affaires).
@@ -206,7 +275,7 @@ async function main() {
     ],
   });
 
-  console.log("Données de démonstration créées : Hôtel Le Quatorze, 5 types, 60 chambres, 10 saisons, 4 offres.");
+  console.log(`Données de démonstration créées : Hôtel Le Quatorze, 5 types, 60 chambres, ${spaces.length} espaces, 10 saisons, 4 offres.`);
 }
 
 main()
