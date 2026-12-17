@@ -1,7 +1,7 @@
 # PMS Hôtelier
 
 Property Management System (PMS) pour boutique hôtel, construit de zéro.
-Le projet sert de terrain de test sur un **hôtel fictif** : *Hôtel Le Quatorze*, boutique hôtel de 60 chambres sur 6 étages à Paris 14e.
+Le projet sert de terrain de test sur un **hôtel fictif** : *Hôtel Le Quatorze*, boutique hôtel de 65 chambres sur 6 étages à Paris 14e.
 
 ## Objectif
 

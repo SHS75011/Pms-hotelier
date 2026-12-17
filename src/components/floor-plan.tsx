@@ -189,7 +189,8 @@ export function FloorPlanSvg({
     const label = P(frame(suite ? (bathLeft ? b1 + 1.6 : b0 - 1.6) : entranceMid, bd * 0.55));
     const out = mode === "pms" ? d.color : { fill: "#ffffff", stroke: WALL, text: "#1c1917" };
     const [wl, wh] = it.windows ?? [0, 0];
-    const windows = it.windows ? Math.max(1, Math.round((wh - wl) / 2.8)) : 0;
+    const glassWall = d.room.features.some((f) => /verri[eè]re/i.test(f));
+    const windows = it.windows ? (glassWall ? 1 : Math.max(1, Math.round((wh - wl) / 2.8))) : 0;
     const terrace = d.room.features.some((f) => f.toLowerCase().startsWith("terrasse"));
     const body = (
       <g>
@@ -225,14 +226,15 @@ export function FloorPlanSvg({
         {/* Fenêtres */}
         {Array.from({ length: windows }, (_, i) => {
           const c = wl + ((wh - wl) * (i + 0.5)) / windows;
-          return <line key={i} {...line(frame, [c - 0.6, D], [c + 0.6, D])} stroke="#38bdf8" strokeWidth={4} />;
+          const half = glassWall ? (wh - wl) / 2 - 0.2 : 0.6;
+          return <line key={i} {...line(frame, [c - half, D], [c + half, D])} stroke="#38bdf8" strokeWidth={glassWall ? 6 : 4} />;
         })}
         <text x={label.x} y={label.y - (mode === "pms" ? 2 : -4)} textAnchor="middle" fontSize={13} fontWeight={600} fill={out.text}>
           {d.room.number}
         </text>
         {mode === "pms" && (
           <text x={label.x} y={label.y + 10} textAnchor="middle" fontSize={8.5} fill={out.text} opacity={0.85}>
-            {`${d.room.active ? d.room.roomType.code : "H.S."} · ${d.size} m²${d.room.accessible ? " · ♿" : ""}${d.room.connectingRoom ? " ⇄" : ""}${terrace ? " · terrasse" : ""}`}
+            {`${d.room.active ? d.room.roomType.code : "H.S."} · ${d.size} m²${d.room.accessible ? " · ♿" : ""}${d.room.connectingRoom ? " ⇄" : ""}${terrace ? " · terrasse" : ""}${glassWall ? " · verrière" : ""}`}
           </text>
         )}
       </g>

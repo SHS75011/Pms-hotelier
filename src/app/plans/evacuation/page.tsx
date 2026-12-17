@@ -57,7 +57,7 @@ async function EvacuationSheet({
         Faites glisser le plan pour le voir en entier.
       </p>
       <div className="space-y-4 print:flex print:items-start print:gap-4 print:space-y-0">
-        <div className="overflow-x-auto print:w-[66%] print:shrink-0 print:overflow-visible">
+        <div className="overflow-x-auto print:w-[56%] print:shrink-0 print:overflow-visible">
           <div className="min-w-[680px] print:min-w-0">
             <FloorPlanSvg
               rooms={rooms}
