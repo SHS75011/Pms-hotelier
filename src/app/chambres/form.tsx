@@ -52,7 +52,18 @@ export function RoomForm({
           label="Aile du bâtiment"
           name="planWing"
           defaultValue={room?.planWing ?? "NORD"}
-          options={Object.entries(wingLabels).map(([value, label]) => ({ value, label }))}
+          options={Object.entries(wingLabels)
+            .filter(([value]) => value !== "SUD")
+            .map(([value, label]) => ({ value, label }))}
+        />
+        <SelectField
+          label="Côté du couloir"
+          name="planRow"
+          defaultValue={room?.planRow ?? "FACADE"}
+          options={[
+            { value: "FACADE", label: "Côté rue" },
+            { value: "COUR", label: "Côté cour" },
+          ]}
         />
         <TextField
           label="Ordre"
@@ -60,7 +71,7 @@ export function RoomForm({
           type="number"
           min={0}
           defaultValue={room?.planOrder ?? 0}
-          hint="Ordre le long du couloir, dans le sens des aiguilles d'une montre : 10, 20, 30…"
+          hint="Ordre le long du couloir, de l'aile ouest (côté mur mitoyen) vers l'aile est : 10, 20, 30…"
         />
       </FormSection>
 

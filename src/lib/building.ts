@@ -1,22 +1,22 @@
-// Géométrie du bâtiment : un immeuble parisien qui fait le tour de l'îlot autour d'une
-// cour intérieure. Le couloir forme un anneau côté cour ; les chambres et locaux sont
-// côté façade (sur rue), à l'échelle de leur surface réelle. Tout est en mètres.
+// Géométrie du bâtiment : un immeuble parisien en U autour d'une cour. Trois ailes
+// (ouest, nord, est) entourent la cour ; le quatrième côté (sud) est le mur mitoyen
+// avec l'immeuble voisin. Chaque aile a un couloir central : des chambres côté rue
+// d'un côté, côté cour de l'autre. Tout est en mètres, à l'échelle.
 import type { PlanRow, Wing } from "@prisma/client";
 
 export const BUILDING = {
   /** Dimensions de la cour intérieure (est-ouest, nord-sud) */
-  courtyardX: 14,
-  courtyardY: 9.6,
-  /** Profondeur des chambres, de la porte (couloir) à la fenêtre (façade) */
+  courtyardX: 7.2,
+  courtyardY: 11.2,
+  /** Profondeur des chambres, de la porte (couloir) à la fenêtre */
   roomDepth: 4.2,
-  /** Profondeur par défaut d'un espace en saillie dans la cour */
-  courDepth: 3.6,
 };
 
 /** Largeur minimale d'une porte donnant sur le couloir */
 const MIN_DOOR = 0.9;
 
-export const wingOrder: Wing[] = ["NORD", "EST", "SUD", "OUEST"];
+/** Ailes utilisées, dans l'ordre de la numérotation (le sud est le mur mitoyen). */
+export const wingOrder: Wing[] = ["OUEST", "NORD", "EST"];
 
 export type Pt = { x: number; y: number };
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -29,7 +29,7 @@ export type ItemInput<T> = {
   order: number;
   /** Longueur le long du couloir (m) */
   width: number;
-  /** Profondeur (m) pour un espace côté cour */
+  /** Profondeur (m), au plus la profondeur de l'aile */
   depth?: number;
   isExit?: boolean;
   label: string;
@@ -49,7 +49,9 @@ export type Placed<T> = ItemInput<T> & {
   door: Pt;
   /** Portion (en u) de l'élément qui touche le couloir */
   access: [number, number];
-  /** Abscisse curviligne de la porte sur l'anneau du couloir */
+  /** Portion (en u) où le mur du fond a des fenêtres (sur rue ou sur cour) */
+  windows: [number, number] | null;
+  /** Abscisse curviligne de la porte le long du couloir */
   s: number;
   scaled: boolean;
 };
@@ -60,7 +62,10 @@ export type FloorGeometry<T> = {
   corridor: number;
   outer: Rect;
   courtyard: Rect;
-  ring: { perimeter: number; at: (s: number) => { p: Pt; t: Pt } };
+  /** Bandes du couloir (aile ouest, nord, est) */
+  corridorRects: Rect[];
+  /** Ligne médiane du couloir, du bout ouest au bout est */
+  path: { length: number; at: (s: number) => { p: Pt; t: Pt } };
   items: Placed<T>[];
   centre: Placed<T>[];
   fillers: Filler[];
@@ -73,92 +78,89 @@ function rectFrom(frame: Frame, u0: number, u1: number, v0: number, v1: number):
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
 }
 
+type RowDef = {
+  frame: Frame;
+  length: number;
+  access: [number, number];
+  windows: [number, number];
+  /** Où mettre la place restante : au début, au milieu ou à la fin de la rangée */
+  slack: "start" | "middle" | "end";
+};
+
+export function buildingSize(corridor: number) {
+  const D = BUILDING.roomDepth;
+  const T = 2 * D + corridor;
+  return { W: BUILDING.courtyardX + 2 * T, H: BUILDING.courtyardY + T, T };
+}
+
 export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): FloorGeometry<T> {
   const c = corridor;
   const D = BUILDING.roomDepth;
   const X = BUILDING.courtyardX;
-  const Y = BUILDING.courtyardY;
+  const { W, H, T } = buildingSize(c);
   const warnings: string[] = [];
 
-  // Repères locaux : u le long du couloir (sens horaire), v depuis le couloir vers l'extérieur.
-  const facade: Record<Wing, { frame: Frame; length: number; access: [number, number] }> = {
-    NORD: { frame: (u, v) => ({ x: -c - D + u, y: -c - v }), length: X + 2 * c + 2 * D, access: [D, D + X + 2 * c] },
-    EST: { frame: (u, v) => ({ x: X + c + v, y: -c + u }), length: Y + 2 * c, access: [0, Y + 2 * c] },
-    SUD: { frame: (u, v) => ({ x: X + c + D - u, y: Y + c + v }), length: X + 2 * c + 2 * D, access: [D, D + X + 2 * c] },
-    OUEST: { frame: (u, v) => ({ x: -c - v, y: Y + c - u }), length: Y + 2 * c, access: [0, Y + 2 * c] },
-  };
-  // Côté cour : v depuis le couloir vers l'intérieur de la cour.
-  const cour: Record<Wing, { frame: Frame; length: number }> = {
-    NORD: { frame: (u, v) => ({ x: u, y: v }), length: X },
-    EST: { frame: (u, v) => ({ x: X - v, y: u }), length: Y },
-    SUD: { frame: (u, v) => ({ x: X - u, y: Y - v }), length: X },
-    OUEST: { frame: (u, v) => ({ x: v, y: Y - u }), length: Y },
+  // Repères locaux : u le long du couloir (de l'ouest vers l'est en passant par le nord),
+  // v depuis le couloir vers la fenêtre.
+  const rows: Record<"OUEST" | "NORD" | "EST", Partial<Record<PlanRow, RowDef>>> = {
+    OUEST: {
+      FACADE: { frame: (u, v) => ({ x: D - v, y: H - u }), length: H - D, access: [0, H - D], windows: [0, H - D], slack: "end" },
+      COUR: { frame: (u, v) => ({ x: D + c + v, y: H - u }), length: H - T, access: [0, H - T], windows: [0, H - T], slack: "end" },
+    },
+    NORD: {
+      FACADE: { frame: (u, v) => ({ x: u, y: D - v }), length: W, access: [D, W - D], windows: [0, W], slack: "middle" },
+      COUR: { frame: (u, v) => ({ x: D + c + u, y: D + c + v }), length: W - 2 * D - 2 * c, access: [0, W - 2 * D - 2 * c], windows: [D, D + X], slack: "middle" },
+    },
+    EST: {
+      FACADE: { frame: (u, v) => ({ x: W - D + v, y: D + u }), length: H - D, access: [0, H - D], windows: [0, H - D], slack: "start" },
+      COUR: { frame: (u, v) => ({ x: W - D - c - v, y: T + u }), length: H - T, access: [0, H - T], windows: [0, H - T], slack: "start" },
+    },
   };
 
-  // Anneau du couloir (ligne médiane), parcouru dans le sens horaire depuis le coin nord-ouest.
+  // Couloir : ligne médiane en U, du bout de l'aile ouest au bout de l'aile est.
   const h = c / 2;
-  const L1 = X + c; // nord et sud
-  const L2 = Y + c; // est et ouest
-  const perimeter = 2 * L1 + 2 * L2;
+  const L1 = H - D - h;
+  const L2 = W - 2 * D - c;
+  const length = 2 * L1 + L2;
   const at = (sRaw: number) => {
-    const s = ((sRaw % perimeter) + perimeter) % perimeter;
-    if (s < L1) return { p: { x: -h + s, y: -h }, t: { x: 1, y: 0 } };
-    if (s < L1 + L2) return { p: { x: X + h, y: -h + (s - L1) }, t: { x: 0, y: 1 } };
-    if (s < 2 * L1 + L2) return { p: { x: X + h - (s - L1 - L2), y: Y + h }, t: { x: -1, y: 0 } };
-    return { p: { x: -h, y: Y + h - (s - 2 * L1 - L2) }, t: { x: 0, y: -1 } };
+    const s = Math.min(Math.max(sRaw, 0), length);
+    if (s < L1) return { p: { x: D + h, y: H - s }, t: { x: 0, y: -1 } };
+    if (s < L1 + L2) return { p: { x: D + h + (s - L1), y: D + h }, t: { x: 1, y: 0 } };
+    return { p: { x: W - D - h, y: D + h + (s - L1 - L2) }, t: { x: 0, y: 1 } };
   };
   const sOf = (p: Pt): number => {
-    const cx = Math.min(Math.max(p.x, -h), X + h);
-    const cy = Math.min(Math.max(p.y, -h), Y + h);
-    const d = [Math.abs(cy + h), Math.abs(cx - X - h), Math.abs(cy - Y - h), Math.abs(cx + h)];
-    const side = d.indexOf(Math.min(...d));
-    if (side === 0) return cx + h;
-    if (side === 1) return L1 + (cy + h);
-    if (side === 2) return L1 + L2 + (X + h - cx);
-    return 2 * L1 + L2 + (Y + h - cy);
+    const cands = [
+      { s: Math.min(Math.max(H - p.y, 0), L1), d: Math.abs(p.x - D - h) + Math.max(0, D + h - p.y) },
+      { s: L1 + Math.min(Math.max(p.x - D - h, 0), L2), d: Math.abs(p.y - D - h) },
+      { s: L1 + L2 + Math.min(Math.max(p.y - D - h, 0), L1), d: Math.abs(p.x - (W - D - h)) + Math.max(0, D + h - p.y) },
+    ];
+    cands.sort((a, b) => a.d - b.d);
+    return cands[0].s;
   };
 
   const items: Placed<T>[] = [];
   const centre: Placed<T>[] = [];
   const fillers: Filler[] = [];
 
+  for (const item of inputs.filter((i) => i.row !== "CENTRE" && !wingOrder.includes(i.wing))) {
+    warnings.push(`${item.label} est placé(e) côté sud, contre le mur mitoyen : choisissez l'aile ouest, nord ou est.`);
+  }
+
   for (const wing of wingOrder) {
-    // Façade
-    const row = inputs.filter((i) => i.wing === wing && i.row === "FACADE").sort((a, b) => a.order - b.order);
-    const f = facade[wing];
-    const total = row.reduce((s, i) => s + i.width, 0);
-    const k = total > f.length ? f.length / total : 1;
-    if (k < 1) warnings.push(`Aile ${wing.toLowerCase()} : ${total.toFixed(1)} m à placer pour ${f.length.toFixed(1)} m disponibles, éléments réduits.`);
-    const slack = Math.max(0, f.length - total * k);
-    // Aux ailes nord et sud, les angles doivent être occupés : le vide va au milieu.
-    const gapAfter = wing === "NORD" || wing === "SUD" ? Math.max(0, Math.ceil(row.length / 2) - 1) : row.length - 1;
-    let u = 0;
-    row.forEach((item, index) => {
-      const w = item.width * k;
-      const u0 = u;
-      const u1 = u + w;
-      const lo = Math.max(u0, f.access[0]);
-      const hi = Math.min(u1, f.access[1]);
-      if (hi - lo < MIN_DOOR) warnings.push(`${item.label} n'a pas d'accès au couloir (angle du bâtiment).`);
-      const doorU = hi > lo ? (lo + hi) / 2 : (u0 + u1) / 2;
-      const door = f.frame(doorU, 0);
-      items.push({
-        ...item,
-        rect: rectFrom(f.frame, u0, u1, 0, D),
-        frame: f.frame,
-        u0,
-        u1,
-        depthM: D,
-        index,
-        door,
-        access: [lo, hi],
-        s: sOf(door),
-        scaled: k < 1,
-      });
-      u = u1;
-      if (index === gapAfter && slack > 0.05) {
+    for (const rowName of ["FACADE", "COUR"] as const) {
+      const f = rows[wing as "OUEST" | "NORD" | "EST"][rowName]!;
+      const row = inputs.filter((i) => i.wing === wing && i.row === rowName).sort((a, b) => a.order - b.order);
+      const where = rowName === "FACADE" ? "côté rue" : "côté cour";
+      const total = row.reduce((s, i) => s + i.width, 0);
+      const k = total > f.length + 1e-6 ? f.length / total : 1;
+      if (k < 1) warnings.push(`Aile ${wing.toLowerCase()} ${where} : ${total.toFixed(1)} m à placer pour ${f.length.toFixed(1)} m disponibles, éléments réduits.`);
+      const slack = Math.max(0, f.length - total * k);
+      const gapAfter = f.slack === "start" ? -1 : f.slack === "end" ? row.length - 1 : Math.max(0, Math.ceil(row.length / 2) - 1);
+      let u = 0;
+      const pushFiller = () => {
+        if (slack <= 0.05) return;
         fillers.push({
-          key: `${wing}-gap`,
+          key: `${wing}-${rowName}-gap`,
           rect: rectFrom(f.frame, u, u + slack, 0, D),
           frame: f.frame,
           u0: u,
@@ -166,60 +168,82 @@ export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): Floor
           label: slack >= 1.2 ? "Rangement" : "",
         });
         u += slack;
-      }
-    });
-    if (row.length === 0) {
-      fillers.push({ key: `${wing}-empty`, rect: rectFrom(f.frame, 0, f.length, 0, D), frame: f.frame, u0: 0, u1: f.length, label: "" });
-    }
-
-    // Côté cour : éléments groupés au milieu de l'aile.
-    const inner = inputs.filter((i) => i.wing === wing && i.row === "COUR").sort((a, b) => a.order - b.order);
-    const cf = cour[wing];
-    const innerTotal = inner.reduce((s, i) => s + i.width, 0);
-    let ui = Math.max(0, (cf.length - innerTotal) / 2);
-    inner.forEach((item, index) => {
-      const depth = item.depth ?? BUILDING.courDepth;
-      const door = cf.frame(ui + item.width / 2, 0);
-      items.push({
-        ...item,
-        rect: rectFrom(cf.frame, ui, ui + item.width, 0, depth),
-        frame: cf.frame,
-        u0: ui,
-        u1: ui + item.width,
-        depthM: depth,
-        index,
-        door,
-        access: [ui, ui + item.width],
-        s: sOf(door),
-        scaled: false,
+      };
+      if (gapAfter === -1) pushFiller();
+      row.forEach((item, index) => {
+        const w = item.width * k;
+        const u0 = u;
+        const u1 = u + w;
+        const depth = Math.min(D, item.depth ?? D);
+        const lo = Math.max(u0, f.access[0]);
+        const hi = Math.min(u1, f.access[1]);
+        if (hi - lo < MIN_DOOR) warnings.push(`${item.label} n'a pas d'accès au couloir (angle du bâtiment).`);
+        const doorU = hi > lo ? (lo + hi) / 2 : (u0 + u1) / 2;
+        const door = f.frame(doorU, 0);
+        const wl = Math.max(u0, f.windows[0]);
+        const wh = Math.min(u1, f.windows[1]);
+        items.push({
+          ...item,
+          rect: rectFrom(f.frame, u0, u1, 0, depth),
+          frame: f.frame,
+          u0,
+          u1,
+          depthM: depth,
+          index,
+          door,
+          access: [lo, hi],
+          windows: wh - wl > 0.5 ? [wl, wh] : null,
+          s: sOf(door),
+          scaled: k < 1,
+        });
+        u = u1;
+        if (index === gapAfter) pushFiller();
       });
-      ui += item.width;
-    });
+      if (row.length === 0 && slack > 0.05) {
+        fillers.push({ key: `${wing}-${rowName}-empty`, rect: rectFrom(f.frame, 0, f.length, 0, D), frame: f.frame, u0: 0, u1: f.length, label: "" });
+      }
+    }
   }
 
+  // La cour (ou ce qui l'occupe : verrière, piscine en sous-sol…)
   for (const item of inputs.filter((i) => i.row === "CENTRE")) {
-    const frame: Frame = (u, v) => ({ x: u, y: v });
-    const door = { x: X / 2, y: 0 };
+    const frame: Frame = (u, v) => ({ x: T + u, y: T + v });
+    const door = { x: T + X / 2, y: T };
     centre.push({
       ...item,
-      rect: { x: 0, y: 0, w: X, h: Y },
+      rect: { x: T, y: T, w: X, h: H - T },
       frame,
       u0: 0,
       u1: X,
-      depthM: Y,
+      depthM: H - T,
       index: 0,
       door,
       access: [0, X],
-      s: sOf(door),
+      windows: null,
+      s: sOf({ x: T + X / 2, y: D + h }),
       scaled: false,
     });
   }
 
+  // Culs-de-sac : au-delà de 10 m, un seul sens de fuite possible (règle indicative).
+  const exitS = [...items, ...centre].filter((i) => i.isExit).map((i) => i.s);
+  for (const d of deadEnds(length, exitS)) {
+    if (d.length > 10)
+      warnings.push(
+        `Cul-de-sac de ${d.length.toFixed(0)} m au bout de l'aile ${d.from} : au-delà de 10 m, à faire vérifier (un escalier de secours à ce bout du couloir le supprimerait).`,
+      );
+  }
+
   return {
     corridor: c,
-    outer: { x: -c - D, y: -c - D, w: X + 2 * c + 2 * D, h: Y + 2 * c + 2 * D },
-    courtyard: { x: 0, y: 0, w: X, h: Y },
-    ring: { perimeter, at },
+    outer: { x: 0, y: 0, w: W, h: H },
+    courtyard: { x: T, y: T, w: X, h: H - T },
+    corridorRects: [
+      { x: D, y: D, w: c, h: H - D },
+      { x: D, y: D, w: W - 2 * D, h: c },
+      { x: W - D - c, y: D, w: c, h: H - D },
+    ],
+    path: { length, at },
     items,
     centre,
     fillers,
@@ -227,26 +251,35 @@ export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): Floor
   };
 }
 
-/** Flèches d'évacuation : positions sur l'anneau et sens vers l'issue la plus proche (par le couloir). */
-export function evacuationArrows(perimeter: number, exitS: number[], step = 2.2): { s: number; dir: 1 | -1 }[] {
+/** Flèches d'évacuation : positions le long du couloir et sens vers l'issue la plus proche. */
+export function evacuationArrows(length: number, exitS: number[], step = 2.2): { s: number; dir: 1 | -1 }[] {
   if (exitS.length === 0) return [];
   const arrows: { s: number; dir: 1 | -1 }[] = [];
-  for (let s = step / 2; s < perimeter; s += step) {
+  for (let s = step / 2; s < length; s += step) {
     let best = Infinity;
     let dir: 1 | -1 = 1;
     for (const e of exitS) {
-      const cw = (((e - s) % perimeter) + perimeter) % perimeter;
-      const ccw = (((s - e) % perimeter) + perimeter) % perimeter;
-      if (cw < best) {
-        best = cw;
-        dir = 1;
-      }
-      if (ccw < best) {
-        best = ccw;
-        dir = -1;
+      const d = Math.abs(e - s);
+      if (d < best) {
+        best = d;
+        dir = e >= s ? 1 : -1;
       }
     }
     if (best > 1.3) arrows.push({ s, dir });
   }
   return arrows;
+}
+
+/**
+ * Cul-de-sac : longueur de couloir d'où l'on ne peut rejoindre qu'une seule issue
+ * (avant la première issue et après la dernière, en partant des deux bouts).
+ */
+export function deadEnds(length: number, exitS: number[]): { from: "ouest" | "est"; length: number }[] {
+  if (exitS.length === 0) return [];
+  const first = Math.min(...exitS);
+  const last = Math.max(...exitS);
+  const out: { from: "ouest" | "est"; length: number }[] = [];
+  if (first > 0.5) out.push({ from: "ouest", length: first });
+  if (length - last > 0.5) out.push({ from: "est", length: length - last });
+  return out;
 }

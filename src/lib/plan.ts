@@ -39,15 +39,15 @@ export const spaceKindColors: Record<SpaceKind, { fill: string; stroke: string; 
 };
 
 export const wingLabels: Record<Wing, string> = {
+  OUEST: "Aile ouest",
   NORD: "Aile nord",
   EST: "Aile est",
-  SUD: "Aile sud",
-  OUEST: "Aile ouest",
+  SUD: "Sud (mur mitoyen, inutilisable)",
 };
 
 export const rowLabels: Record<PlanRow, string> = {
-  FACADE: "Côté façade (sur rue)",
-  COUR: "Côté cour (en saillie dans la cour)",
+  FACADE: "Côté rue",
+  COUR: "Côté cour",
   CENTRE: "Dans la cour (occupe toute la cour)",
 };
 

@@ -13,6 +13,7 @@ const schema = z.object({
   roomTypeId: int("Type de chambre", 1, Number.MAX_SAFE_INTEGER),
   view: z.nativeEnum(RoomView, { message: "Vue invalide" }),
   planWing: z.nativeEnum(Wing, { message: "Aile invalide" }),
+  planRow: z.enum(["FACADE", "COUR"], { message: "Côté invalide" }),
   planOrder: int("Ordre sur le plan", 0, 10000),
   sizeM2: z.union([z.literal("").transform(() => null), int("Surface", 1, 1000)]),
   accessible: checkbox,

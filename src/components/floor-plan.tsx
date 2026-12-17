@@ -1,5 +1,6 @@
-// Plan d'étage à l'échelle : immeuble autour d'une cour, couloir en anneau côté cour,
-// chambres dessinées à leur surface réelle avec lit et salle de bain.
+// Plan d'étage à l'échelle : immeuble en U autour d'une cour (le 4e côté est le mur
+// mitoyen), couloir central avec chambres côté rue et côté cour, dessinées à leur
+// surface réelle avec lit et salle de bain.
 // En mode « evacuation », les flèches suivent le couloir vers l'issue la plus proche.
 import type { BedType, PlanRow, SpaceKind, Wing } from "@prisma/client";
 import {
@@ -17,6 +18,7 @@ export type PlanRoom = {
   id: number;
   number: string;
   planWing: Wing;
+  planRow: PlanRow;
   planOrder: number;
   sizeM2: number | null;
   active: boolean;
@@ -37,6 +39,7 @@ export type PlanSpace = {
   planWidthCm: number;
   planDepthCm: number | null;
   isExit: boolean;
+  notes?: string | null;
 };
 
 type Data =
@@ -92,7 +95,7 @@ export function FloorPlanSvg({
       return {
         key: `r${r.id}`,
         wing: r.planWing,
-        row: "FACADE",
+        row: r.planRow,
         order: r.planOrder,
         width: size / BUILDING.roomDepth,
         label: `Chambre ${r.number}`,
@@ -130,8 +133,7 @@ export function FloorPlanSvg({
     poly(frame, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
 
   const exits = [...g.items, ...g.centre].filter((i) => i.isExit);
-  const arrows = mode === "evacuation" ? evacuationArrows(g.ring.perimeter, exits.map((e) => e.s)) : [];
-  const corridorRect = R({ x: -g.corridor, y: -g.corridor, w: BUILDING.courtyardX + 2 * g.corridor, h: BUILDING.courtyardY + 2 * g.corridor });
+  const arrows = mode === "evacuation" ? evacuationArrows(g.path.length, exits.map((e) => e.s)) : [];
   const court = R(g.courtyard);
 
   const renderRoom = (it: Placed<Data>, d: Extract<Data, { type: "room" }>) => {
@@ -186,7 +188,8 @@ export function FloorPlanSvg({
     const entranceMid = bathLeft ? (b1 + Math.min(u1, b1 + 3)) / 2 : (Math.max(u0, b0 - 3) + b0) / 2;
     const label = P(frame(suite ? (bathLeft ? b1 + 1.6 : b0 - 1.6) : entranceMid, bd * 0.55));
     const out = mode === "pms" ? d.color : { fill: "#ffffff", stroke: WALL, text: "#1c1917" };
-    const windows = Math.max(1, Math.round(w / 2.8));
+    const [wl, wh] = it.windows ?? [0, 0];
+    const windows = it.windows ? Math.max(1, Math.round((wh - wl) / 2.8)) : 0;
     const terrace = d.room.features.some((f) => f.toLowerCase().startsWith("terrasse"));
     const body = (
       <g>
@@ -221,18 +224,15 @@ export function FloorPlanSvg({
         <polyline points={poly(frame, arc)} fill="none" stroke="#a8a29e" strokeWidth={0.8} strokeDasharray="2 2" />
         {/* Fenêtres */}
         {Array.from({ length: windows }, (_, i) => {
-          const c = u0 + (w * (i + 0.5)) / windows;
+          const c = wl + ((wh - wl) * (i + 0.5)) / windows;
           return <line key={i} {...line(frame, [c - 0.6, D], [c + 0.6, D])} stroke="#38bdf8" strokeWidth={4} />;
         })}
-        {terrace && (
-          <polygon points={rectLocal(frame, u0 + 0.3, u1 - 0.3, D + 0.15, D + 1.3)} fill="#f0fdf4" stroke="#65a30d" strokeWidth={1} strokeDasharray="4 3" />
-        )}
         <text x={label.x} y={label.y - (mode === "pms" ? 2 : -4)} textAnchor="middle" fontSize={13} fontWeight={600} fill={out.text}>
           {d.room.number}
         </text>
         {mode === "pms" && (
           <text x={label.x} y={label.y + 10} textAnchor="middle" fontSize={8.5} fill={out.text} opacity={0.85}>
-            {`${d.room.active ? d.room.roomType.code : "H.S."} · ${d.size} m²${d.room.accessible ? " · ♿" : ""}${d.room.connectingRoom ? " ⇄" : ""}`}
+            {`${d.room.active ? d.room.roomType.code : "H.S."} · ${d.size} m²${d.room.accessible ? " · ♿" : ""}${d.room.connectingRoom ? " ⇄" : ""}${terrace ? " · terrasse" : ""}`}
           </text>
         )}
       </g>
@@ -255,6 +255,9 @@ export function FloorPlanSvg({
     const lines = wrap(s.name, r.width - 6, 9.5);
     const body = (
       <g>
+        {D < BUILDING.roomDepth - 0.05 && (
+          <polygon points={rectLocal(frame, u0, u1, D, BUILDING.roomDepth)} fill="url(#hatch)" stroke={WALL} strokeWidth={1} />
+        )}
         <polygon points={rectLocal(frame, u0, u1, 0, D)} fill={col.fill} stroke={exit ? GREEN : WALL} strokeWidth={exit ? 2.6 : 1.4} />
         {s.kind === "ESCALIER" &&
           Array.from({ length: Math.floor((D - 0.4) / 0.3) }, (_, i) => (
@@ -300,30 +303,48 @@ export function FloorPlanSvg({
         <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="6" stroke="#d6d3d1" strokeWidth="2" />
         </pattern>
+        <pattern id="hatch-dark" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke="#78716c" strokeWidth="1.5" />
+        </pattern>
       </defs>
-      {/* Rues */}
+      {/* Rues et mur mitoyen */}
       <text x={W / 2} y={16} textAnchor="middle" fontSize={11} fill="#78716c" letterSpacing={1}>
         {(streetName ?? "Rue").toUpperCase()}
       </text>
-      <text x={W / 2} y={H - 8} textAnchor="middle" fontSize={11} fill="#78716c" letterSpacing={1}>RUE (FAÇADE SUD)</text>
       <text transform={`translate(16 ${H / 2}) rotate(-90)`} textAnchor="middle" fontSize={11} fill="#78716c" letterSpacing={1}>RUE (FAÇADE OUEST)</text>
       <text transform={`translate(${W - 16} ${H / 2}) rotate(90)`} textAnchor="middle" fontSize={11} fill="#78716c" letterSpacing={1}>RUE (FAÇADE EST)</text>
+      {(() => {
+        const a = P({ x: g.outer.x, y: g.outer.y + g.outer.h });
+        const b = P({ x: g.outer.x + g.outer.w, y: g.outer.y + g.outer.h });
+        return (
+          <g>
+            <rect x={a.x} y={a.y} width={b.x - a.x} height={10} fill="url(#hatch-dark)" stroke={WALL} strokeWidth={1.2} />
+            <text x={W / 2} y={a.y + 26} textAnchor="middle" fontSize={11} fill="#78716c" letterSpacing={1}>MUR MITOYEN · IMMEUBLE VOISIN</text>
+          </g>
+        );
+      })()}
 
-      {/* Couloir en anneau */}
-      <rect {...corridorRect} fill={mode === "evacuation" ? "#f0fdf4" : "#fafaf9"} stroke={WALL} strokeWidth={1.6} />
+      {/* Couloir central */}
+      {g.corridorRects.map((r, i) => (
+        <rect key={i} {...R(r)} fill={mode === "evacuation" ? "#f0fdf4" : "#fafaf9"} />
+      ))}
       {/* Cour */}
       <rect {...court} fill={centreColor.fill} stroke={WALL} strokeWidth={1.6} />
-      {centreSpace ? (
-        mode === "pms" ? (
-          <a href={`/plans/espaces/${centreSpace.id}`}>
-            <text x={court.x + court.width / 2} y={court.y + court.height * 0.72} textAnchor="middle" fontSize={12} fill={centreColor.text}>{centreSpace.name}</text>
-          </a>
-        ) : (
-          <text x={court.x + court.width / 2} y={court.y + court.height * 0.72} textAnchor="middle" fontSize={12} fill={centreColor.text}>{centreSpace.name}</text>
-        )
-      ) : (
-        <text x={court.x + court.width / 2} y={court.y + court.height * 0.72} textAnchor="middle" fontSize={12} fill="#4d7c0f">Cour intérieure</text>
-      )}
+      {centreSpace && /verri[eè]re/i.test(centreSpace.name + " " + (centreSpace.notes ?? "")) &&
+        Array.from({ length: Math.floor(g.courtyard.w / 1.2) }, (_, i) => {
+          const x = court.x + ((i + 1) * court.width) / (Math.floor(g.courtyard.w / 1.2) + 1);
+          return <line key={i} x1={x} y1={court.y} x2={x} y2={court.y + court.height} stroke="#7dd3fc" strokeWidth={0.8} strokeDasharray="6 4" />;
+        })}
+      {(() => {
+        const name = centreSpace?.name ?? "Cour intérieure";
+        const lines = wrap(name, court.width - 20, 12);
+        const t = lines.map((l, i) => (
+          <text key={i} x={court.x + court.width / 2} y={court.y + court.height * 0.62 + i * 15} textAnchor="middle" fontSize={12} fill={centreSpace ? centreColor.text : "#4d7c0f"}>
+            {l}
+          </text>
+        ));
+        return centreSpace && mode === "pms" ? <a href={`/plans/espaces/${centreSpace.id}`}>{t}</a> : <g>{t}</g>;
+      })()}
 
       {/* Vides et rangements */}
       {g.fillers.map((f) => {
@@ -345,8 +366,9 @@ export function FloorPlanSvg({
 
       {/* Largeur du couloir */}
       {corridorLabel && (() => {
-        const a = P({ x: BUILDING.courtyardX * 0.18, y: -g.corridor });
-        const b = P({ x: BUILDING.courtyardX * 0.18, y: 0 });
+        const x = BUILDING.roomDepth + g.corridor + 0.5;
+        const a = P({ x, y: BUILDING.roomDepth });
+        const b = P({ x, y: BUILDING.roomDepth + g.corridor });
         return (
           <g>
             <line x1={a.x} y1={a.y + 2} x2={b.x} y2={b.y - 2} stroke="#57534e" strokeWidth={1} markerStart="" />
@@ -359,7 +381,7 @@ export function FloorPlanSvg({
 
       {/* Évacuation */}
       {arrows.map((a) => {
-        const { p, t } = g.ring.at(a.s);
+        const { p, t } = g.path.at(a.s);
         const c = P(p);
         const dx = t.x * a.dir;
         const dy = t.y * a.dir;
@@ -403,8 +425,8 @@ export function FloorPlanSvg({
 
 export function planWarnings(rooms: PlanRoom[], spaces: PlanSpace[], corridorWidthCm: number): string[] {
   const inputs: ItemInput<null>[] = [
-    ...rooms.map((r) => ({ key: `r${r.id}`, wing: r.planWing, row: "FACADE" as const, order: r.planOrder, width: (r.sizeM2 ?? r.roomType.sizeM2 ?? 20) / BUILDING.roomDepth, label: `Chambre ${r.number}`, data: null })),
-    ...spaces.map((s) => ({ key: `s${s.id}`, wing: s.planWing, row: s.planRow, order: s.planOrder, width: s.planWidthCm / 100, depth: s.planDepthCm ? s.planDepthCm / 100 : undefined, label: s.name, data: null })),
+    ...rooms.map((r) => ({ key: `r${r.id}`, wing: r.planWing, row: r.planRow, order: r.planOrder, width: (r.sizeM2 ?? r.roomType.sizeM2 ?? 20) / BUILDING.roomDepth, label: `Chambre ${r.number}`, data: null })),
+    ...spaces.map((s) => ({ key: `s${s.id}`, wing: s.planWing, row: s.planRow, order: s.planOrder, width: s.planWidthCm / 100, depth: s.planDepthCm ? s.planDepthCm / 100 : undefined, isExit: s.isExit, label: s.name, data: null })),
   ];
   return computeFloor(inputs, corridorWidthCm / 100).warnings;
 }

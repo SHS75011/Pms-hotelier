@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FloorPlanSvg } from "@/components/floor-plan";
+import { FloorPlanSvg, planWarnings } from "@/components/floor-plan";
 import { PrintButton } from "@/components/print-button";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/db";
-import { formatMeters, unitsFromWidth } from "@/lib/evacuation";
 import { EvacuationCheck } from "@/components/evacuation-check";
 import { floorName, streetOf } from "@/lib/plan";
 import { loadFloor, loadFloors, parseFloor } from "@/lib/plan-data";
@@ -68,7 +67,6 @@ async function EvacuationSheet({
               streetName={hotel ? streetOf(hotel.address) : undefined}
               mode="evacuation"
               title={`Plan d'évacuation, ${floorName(floor)}`}
-              corridorLabel={`${formatMeters(corridorWidthCm)} · ${unitsFromWidth(corridorWidthCm)} UP`}
             />
           </div>
         </div>
@@ -137,6 +135,13 @@ async function EvacuationSheet({
           </div>
         </div>
       </div>
+      {planWarnings(rooms, spaces, corridorWidthCm)
+        .filter((w) => w.startsWith("Cul-de-sac"))
+        .map((w) => (
+          <p key={w} className="rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900 print:py-1">
+            ⚠ {w}
+          </p>
+        ))}
       <p className="border-t border-stone-200 pt-2 text-xs text-stone-500">
         Schéma indicatif généré par le PMS. Il ne remplace pas le plan
         d&apos;évacuation réglementaire, qui doit être établi et validé par un

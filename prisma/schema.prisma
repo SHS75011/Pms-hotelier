@@ -90,6 +90,7 @@ model Room {
   sizeM2      Int?
   /// Position sur le plan : aile du bâtiment et ordre le long du couloir (sens des aiguilles d'une montre)
   planWing    Wing     @default(NORD)
+  planRow     PlanRow  @default(FACADE)
   planOrder   Int      @default(0)
   /// Accessible aux personnes à mobilité réduite
   accessible  Boolean  @default(false)

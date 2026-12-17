@@ -52,7 +52,9 @@ export function SpaceForm({
           label="Aile du bâtiment"
           name="planWing"
           defaultValue={space?.planWing ?? "NORD"}
-          options={Object.entries(wingLabels).map(([value, label]) => ({ value, label }))}
+          options={Object.entries(wingLabels)
+            .filter(([value]) => value !== "SUD")
+            .map(([value, label]) => ({ value, label }))}
         />
         <SelectField
           label="Côté"
@@ -66,7 +68,7 @@ export function SpaceForm({
           type="number"
           min={0}
           defaultValue={space?.planOrder ?? 0}
-          hint="Le long du couloir, dans le sens des aiguilles d'une montre. Les chambres sont à 10, 20, 30…"
+          hint="Le long du couloir, de l'aile ouest vers l'aile est. Les chambres sont à 10, 20, 30…"
         />
         <TextField
           label="Longueur le long du couloir"
