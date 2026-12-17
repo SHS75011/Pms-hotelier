@@ -15,6 +15,7 @@ const schema = z.object({
   planOrder: int("Ordre sur le plan", 0, 10000),
   planWidth: int("Largeur sur le plan", 1, 500),
   isExit: checkbox,
+  passageWidthCm: z.union([z.literal("").transform(() => null), int("Largeur de passage", 1, 2000)]),
   notes: text(2000),
 });
 

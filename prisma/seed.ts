@@ -8,6 +8,7 @@ const eur = (n: number) => Math.round(n * 100);
 
 async function main() {
   await prisma.space.deleteMany();
+  await prisma.floor.deleteMany();
   await prisma.ratePlan.deleteMany();
   await prisma.cancellationPolicy.deleteMany();
   await prisma.seasonRate.deleteMany();
@@ -164,20 +165,26 @@ async function main() {
 
   // Espaces communs et locaux de service. Au centre de chaque niveau : l'escalier
   // (issue d'évacuation), l'ascenseur clients (6 personnes) et le petit ascenseur de service.
-  // À chaque bout du couloir : un placard technique et un local de rangement.
+  // Au bout gauche du couloir : un placard technique. Au bout droit : un escalier de secours
+  // (seconde issue, qui débouche directement sur la rue au rez-de-chaussée) et un rangement.
   type SpaceSeed = {
     floor: number; name: string; kind: SpaceKind; planSide: "TOP" | "BOTTOM" | "LEFT" | "RIGHT";
-    planOrder: number; planWidth?: number; isExit?: boolean; notes?: string;
+    planOrder: number; planWidth?: number; isExit?: boolean; notes?: string; passageWidthCm?: number;
   };
   const spaces: SpaceSeed[] = [];
   for (let floor = -1; floor <= 6; floor++) {
     spaces.push(
       { floor, name: "Placard technique", kind: "TECHNIQUE", planSide: "LEFT", planOrder: 10, planWidth: 12 },
-      { floor, name: floor >= 1 ? "Office d'étage (rangement)" : "Rangement", kind: "RANGEMENT", planSide: "RIGHT", planOrder: 10, planWidth: 12 },
+      {
+        floor, name: floor === 0 ? "Escalier de secours · sortie rue" : "Escalier de secours", kind: "ESCALIER",
+        planSide: "RIGHT", planOrder: 10, planWidth: 28, isExit: true, passageWidthCm: 90,
+        notes: "Petit escalier encloisonné. Au rez-de-chaussée, il donne directement sur la rue.",
+      },
+      { floor, name: floor >= 1 ? "Office d'étage" : "Rangement", kind: "RANGEMENT", planSide: "RIGHT", planOrder: 20, planWidth: 12 },
     );
   }
   const centralCore = (floor: number, order: number): SpaceSeed[] => [
-    { floor, name: "Escalier central", kind: "ESCALIER", planSide: "BOTTOM", planOrder: order - 2, planWidth: 20, isExit: true },
+    { floor, name: "Escalier central", kind: "ESCALIER", planSide: "BOTTOM", planOrder: order - 2, planWidth: 20, isExit: true, passageWidthCm: 140 },
     { floor, name: "Ascenseur (6 pers.)", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: order, planWidth: 13 },
     { floor, name: "Ascenseur de service", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: order + 2, planWidth: 10, notes: "Réservé principalement au personnel." },
   ];
@@ -186,7 +193,7 @@ async function main() {
   }
   // Rez-de-chaussée
   spaces.push(
-    { floor: 0, name: "Entrée principale", kind: "SORTIE", planSide: "TOP", planOrder: 5, planWidth: 16, isExit: true },
+    { floor: 0, name: "Entrée principale", kind: "SORTIE", planSide: "TOP", planOrder: 5, planWidth: 16, isExit: true, passageWidthCm: 160 },
     { floor: 0, name: "Lobby", kind: "ACCUEIL", planSide: "TOP", planOrder: 10, planWidth: 60 },
     { floor: 0, name: "Réception", kind: "ACCUEIL", planSide: "TOP", planOrder: 20, planWidth: 25 },
     { floor: 0, name: "Back-office réception", kind: "BUREAU", planSide: "TOP", planOrder: 30, planWidth: 18 },
@@ -196,7 +203,7 @@ async function main() {
     ...centralCore(0, 25),
     { floor: 0, name: "Salle modulable", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 30, planWidth: 30, notes: "Extension de la salle du petit-déjeuner ou salle de réunion." },
     { floor: 0, name: "Cuisine petit-déjeuner", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 40, planWidth: 25 },
-    { floor: 0, name: "Sortie cour", kind: "SORTIE", planSide: "BOTTOM", planOrder: 50, planWidth: 14, isExit: true },
+    { floor: 0, name: "Sortie cour", kind: "SORTIE", planSide: "BOTTOM", planOrder: 50, planWidth: 14, isExit: true, passageWidthCm: 90 },
   );
   // Sous-sol
   spaces.push(
@@ -214,6 +221,10 @@ async function main() {
   );
   await prisma.space.createMany({
     data: spaces.map((sp) => ({ ...sp, planWidth: sp.planWidth ?? 20, isExit: sp.isExit ?? false, notes: sp.notes ?? "" })),
+  });
+  // Largeur utile des couloirs (1,40 m = 2 unités de passage) ; hall plus large au rez-de-chaussée.
+  await prisma.floor.createMany({
+    data: Array.from({ length: 8 }, (_, i) => i - 1).map((level) => ({ level, corridorWidthCm: level === 0 ? 180 : 140 })),
   });
 
   // Saisons parisiennes : coefficient appliqué au tarif de base, arrondi à 5 €.

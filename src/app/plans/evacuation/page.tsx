@@ -4,6 +4,8 @@ import { FloorPlanSvg, toPlanItems } from "@/components/floor-plan";
 import { PrintButton } from "@/components/print-button";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/db";
+import { formatMeters, unitsFromWidth } from "@/lib/evacuation";
+import { EvacuationCheck } from "@/components/evacuation-check";
 import { floorName } from "@/lib/plan";
 import { loadFloor, loadFloors, parseFloor } from "@/lib/plan-data";
 
@@ -12,7 +14,7 @@ export const metadata: Metadata = { title: "Plans d'évacuation" };
 const GREEN = "#15803d";
 
 async function EvacuationSheet({ floor, hotel }: { floor: number; hotel: { name: string; address: string; postalCode: string; city: string } | null }) {
-  const { rooms, spaces, roomTypes } = await loadFloor(floor);
+  const { rooms, spaces, roomTypes, corridorWidthCm, check } = await loadFloor(floor);
   const items = toPlanItems(rooms, spaces, roomTypes.map((t) => t.id), "evacuation");
   const exits = spaces.filter((s) => s.isExit);
   return (
@@ -36,11 +38,16 @@ async function EvacuationSheet({ floor, hotel }: { floor: number; hotel: { name:
       <p className="text-xs text-stone-500 md:hidden print:hidden">Faites glisser le plan pour le voir en entier.</p>
       <div className="overflow-x-auto print:overflow-visible">
         <div className="min-w-[720px] print:mx-auto print:w-[82%] print:min-w-0">
-          <FloorPlanSvg items={items} mode="evacuation" title={`Plan d'évacuation, ${floorName(floor)}`} />
+          <FloorPlanSvg
+            items={items}
+            mode="evacuation"
+            title={`Plan d'évacuation, ${floorName(floor)}`}
+            corridorLabel={`${formatMeters(corridorWidthCm)} · ${unitsFromWidth(corridorWidthCm)} UP`}
+          />
         </div>
       </div>
 
-      <div className="grid gap-4 text-sm md:grid-cols-3 print:grid-cols-3">
+      <div className="grid gap-4 text-sm md:grid-cols-3 print:grid-cols-3 print:text-xs">
         <div>
           <h3 className="mb-1 font-semibold text-stone-900">Légende</h3>
           <ul className="space-y-1 text-stone-700">
@@ -50,12 +57,13 @@ async function EvacuationSheet({ floor, hotel }: { floor: number; hotel: { name:
             </li>
             <li className="flex items-center gap-2">
               <span className="inline-block h-3 w-6 rounded-sm" style={{ background: "#dcfce7", border: `2px solid ${GREEN}` }} />
-              Issue : {exits.map((e) => e.name).sort((a, b) => a.localeCompare(b, "fr")).join(", ") || "aucune renseignée"}
+              Issues : {exits.map((e) => e.name).sort((a, b) => a.localeCompare(b, "fr")).join(", ") || "aucune renseignée"}
             </li>
-            <li>Ascenseur : ne pas l&apos;utiliser en cas d&apos;incendie</li>
+            <li>Ascenseurs : ne pas les utiliser en cas d&apos;incendie</li>
           </ul>
         </div>
-        <div className="md:col-span-2 print:col-span-2">
+        <EvacuationCheck check={check} compact />
+        <div>
           <h3 className="mb-1 font-semibold text-stone-900">En cas d&apos;incendie</h3>
           <ol className="list-decimal space-y-0.5 pl-5 text-stone-700">
             <li>Gardez votre calme et prévenez la réception.</li>

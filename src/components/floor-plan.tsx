@@ -213,10 +213,12 @@ export function FloorPlanSvg({
   items,
   mode,
   title,
+  corridorLabel,
 }: {
   items: PlanItem[];
   mode: "pms" | "evacuation";
   title: string;
+  corridorLabel?: string;
 }) {
   const boxes = layout(items);
   return (
@@ -229,10 +231,24 @@ export function FloorPlanSvg({
       </text>
       {/* Couloir */}
       <rect x={END} y={ROW} width={W - 2 * END} height={CORRIDOR} fill={mode === "evacuation" ? "#f0fdf4" : "#fafaf9"} />
-      {mode === "pms" && (
-        <text x={W / 2} y={ROW + CORRIDOR / 2 + 4} textAnchor="middle" fontSize={12} fill="#a8a29e" letterSpacing={4}>
-          COULOIR
+      {mode === "pms" ? (
+        <text x={W / 2} y={ROW + CORRIDOR / 2 + 4} textAnchor="middle" fontSize={12} fill="#a8a29e" letterSpacing={1.5}>
+          {corridorLabel ? `COULOIR · ${corridorLabel}` : "COULOIR"}
         </text>
+      ) : (
+        corridorLabel && (
+          <text x={END + 8} y={ROW + 12} fontSize={10} fill="#166534">
+            {`Couloir ${corridorLabel}`}
+          </text>
+        )
+      )}
+      {/* Cotes de largeur du couloir */}
+      {corridorLabel && (
+        <g stroke="#a8a29e" strokeWidth={1}>
+          <line x1={W - END - 10} x2={W - END - 10} y1={ROW + 4} y2={ROW + CORRIDOR - 4} />
+          <line x1={W - END - 14} x2={W - END - 6} y1={ROW + 4} y2={ROW + 4} />
+          <line x1={W - END - 14} x2={W - END - 6} y1={ROW + CORRIDOR - 4} y2={ROW + CORRIDOR - 4} />
+        </g>
       )}
       {boxes.map((b) => {
         const rect = (

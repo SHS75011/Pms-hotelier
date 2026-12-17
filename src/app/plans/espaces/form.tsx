@@ -36,6 +36,15 @@ export function SpaceForm({
           defaultChecked={space?.isExit}
           hint="Escalier protégé ou porte donnant sur l'extérieur."
         />
+        <TextField
+          label="Largeur de passage (issue)"
+          name="passageWidthCm"
+          type="number"
+          min={1}
+          suffix="cm"
+          defaultValue={space?.passageWidthCm}
+          hint="Pour une issue : 90 cm = 1 UP, 140 cm = 2 UP."
+        />
         <TextArea label="Notes" name="notes" defaultValue={space?.notes} className="sm:col-span-2" />
       </FormSection>
       <FormSection title="Position sur le plan">

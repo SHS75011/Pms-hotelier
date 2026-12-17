@@ -213,9 +213,23 @@ model Space {
   planWidth  Int       @default(20)
   /// Issue utilisable pour l'évacuation (escalier protégé, porte de sortie)
   isExit     Boolean   @default(false)
+  /// Largeur de passage utile d'une issue, en centimètres (pour le calcul des unités de passage)
+  passageWidthCm Int?
   notes      String    @default("")
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
   @@index([floor])
+}
+
+/// Réglages d'un niveau utiles aux plans d'évacuation.
+model Floor {
+  /// Étage : -1 = sous-sol, 0 = rez-de-chaussée
+  level            Int      @id
+  /// Largeur utile du couloir, en centimètres
+  corridorWidthCm  Int      @default(140)
+  /// Effectif théorique du niveau s'il n'est pas calculé à partir des chambres
+  /// (espaces communs : à déterminer avec le bureau de contrôle)
+  publicCapacity   Int?
+  updatedAt        DateTime @updatedAt
 }
