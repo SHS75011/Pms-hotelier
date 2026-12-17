@@ -162,8 +162,9 @@ async function main() {
     }
   }
 
-  // Espaces communs et locaux de service. Chaque étage a deux escaliers aux extrémités
-  // (issues d'évacuation), un ascenseur, un placard technique et un local de rangement.
+  // Espaces communs et locaux de service. Au centre de chaque niveau : l'escalier
+  // (issue d'évacuation), l'ascenseur clients (6 personnes) et le petit ascenseur de service.
+  // À chaque bout du couloir : un placard technique et un local de rangement.
   type SpaceSeed = {
     floor: number; name: string; kind: SpaceKind; planSide: "TOP" | "BOTTOM" | "LEFT" | "RIGHT";
     planOrder: number; planWidth?: number; isExit?: boolean; notes?: string;
@@ -171,14 +172,17 @@ async function main() {
   const spaces: SpaceSeed[] = [];
   for (let floor = -1; floor <= 6; floor++) {
     spaces.push(
-      { floor, name: "Escalier A", kind: "ESCALIER", planSide: "LEFT", planOrder: 10, planWidth: 30, isExit: true },
-      { floor, name: "Placard technique", kind: "TECHNIQUE", planSide: "LEFT", planOrder: 20, planWidth: 12 },
-      { floor, name: "Escalier B", kind: "ESCALIER", planSide: "RIGHT", planOrder: 10, planWidth: 30, isExit: true },
-      { floor, name: floor >= 1 ? "Office d'étage (rangement)" : "Rangement", kind: "RANGEMENT", planSide: "RIGHT", planOrder: 20, planWidth: 12 },
+      { floor, name: "Placard technique", kind: "TECHNIQUE", planSide: "LEFT", planOrder: 10, planWidth: 12 },
+      { floor, name: floor >= 1 ? "Office d'étage (rangement)" : "Rangement", kind: "RANGEMENT", planSide: "RIGHT", planOrder: 10, planWidth: 12 },
     );
   }
+  const centralCore = (floor: number, order: number): SpaceSeed[] => [
+    { floor, name: "Escalier central", kind: "ESCALIER", planSide: "BOTTOM", planOrder: order - 2, planWidth: 20, isExit: true },
+    { floor, name: "Ascenseur (6 pers.)", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: order, planWidth: 13 },
+    { floor, name: "Ascenseur de service", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: order + 2, planWidth: 10, notes: "Réservé principalement au personnel." },
+  ];
   for (const [floorStr, l] of Object.entries(layout)) {
-    spaces.push({ floor: Number(floorStr), name: "Ascenseur", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: (l.bottom.indexOf("ASC") + 1) * 10, planWidth: 13 });
+    spaces.push(...centralCore(Number(floorStr), (l.bottom.indexOf("ASC") + 1) * 10));
   }
   // Rez-de-chaussée
   spaces.push(
@@ -189,7 +193,7 @@ async function main() {
     { floor: 0, name: "Bureau du directeur", kind: "BUREAU", planSide: "TOP", planOrder: 40, planWidth: 16 },
     { floor: 0, name: "Bar", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 10, planWidth: 35 },
     { floor: 0, name: "Salle du petit-déjeuner", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 20, planWidth: 55 },
-    { floor: 0, name: "Ascenseur", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: 25, planWidth: 13 },
+    ...centralCore(0, 25),
     { floor: 0, name: "Salle modulable", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 30, planWidth: 30, notes: "Extension de la salle du petit-déjeuner ou salle de réunion." },
     { floor: 0, name: "Cuisine petit-déjeuner", kind: "RESTAURATION", planSide: "BOTTOM", planOrder: 40, planWidth: 25 },
     { floor: 0, name: "Sortie cour", kind: "SORTIE", planSide: "BOTTOM", planOrder: 50, planWidth: 14, isExit: true },
@@ -199,12 +203,12 @@ async function main() {
     { floor: -1, name: "Piscine", kind: "BIEN_ETRE", planSide: "TOP", planOrder: 10, planWidth: 80 },
     { floor: -1, name: "Cabine de massage 1", kind: "BIEN_ETRE", planSide: "TOP", planOrder: 20, planWidth: 14 },
     { floor: -1, name: "Cabine de massage 2", kind: "BIEN_ETRE", planSide: "TOP", planOrder: 30, planWidth: 14 },
-    { floor: -1, name: "Vestiaire 1", kind: "PERSONNEL", planSide: "TOP", planOrder: 40, planWidth: 14 },
-    { floor: -1, name: "Vestiaire 2", kind: "PERSONNEL", planSide: "TOP", planOrder: 50, planWidth: 14 },
+    { floor: -1, name: "Vestiaire du personnel 1", kind: "PERSONNEL", planSide: "TOP", planOrder: 40, planWidth: 14 },
+    { floor: -1, name: "Vestiaire du personnel 2", kind: "PERSONNEL", planSide: "TOP", planOrder: 50, planWidth: 14 },
     { floor: -1, name: "Économat", kind: "RANGEMENT", planSide: "BOTTOM", planOrder: 10, planWidth: 18 },
     { floor: -1, name: "Réserve gouvernante", kind: "RANGEMENT", planSide: "BOTTOM", planOrder: 20, planWidth: 16 },
     { floor: -1, name: "Bureau de la gouvernante", kind: "BUREAU", planSide: "BOTTOM", planOrder: 30, planWidth: 14 },
-    { floor: -1, name: "Ascenseur", kind: "ASCENSEUR", planSide: "BOTTOM", planOrder: 35, planWidth: 13 },
+    ...centralCore(-1, 35),
     { floor: -1, name: "Lingerie", kind: "PERSONNEL", planSide: "BOTTOM", planOrder: 40, planWidth: 22 },
     { floor: -1, name: "Salle de repos et repas du personnel", kind: "PERSONNEL", planSide: "BOTTOM", planOrder: 50, planWidth: 30 },
   );
