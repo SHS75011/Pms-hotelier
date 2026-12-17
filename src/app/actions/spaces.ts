@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { PlanSide, SpaceKind } from "@prisma/client";
+import { PlanRow, SpaceKind, Wing } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { checkbox, dbError, int, parseForm, requiredText, text, type FormState } from "./helpers";
 
@@ -11,9 +11,11 @@ const schema = z.object({
   floor: int("Étage", -10, 200),
   name: requiredText("Nom"),
   kind: z.nativeEnum(SpaceKind, { message: "Catégorie invalide" }),
-  planSide: z.nativeEnum(PlanSide, { message: "Position invalide" }),
+  planWing: z.nativeEnum(Wing, { message: "Aile invalide" }),
+  planRow: z.nativeEnum(PlanRow, { message: "Position invalide" }),
   planOrder: int("Ordre sur le plan", 0, 10000),
-  planWidth: int("Largeur sur le plan", 1, 500),
+  planWidthCm: int("Longueur sur le plan", 0, 10000),
+  planDepthCm: z.union([z.literal("").transform(() => null), int("Profondeur", 50, 2000)]),
   isExit: checkbox,
   passageWidthCm: z.union([z.literal("").transform(() => null), int("Largeur de passage", 1, 2000)]),
   notes: text(2000),

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { PlanSide, RoomView } from "@prisma/client";
+import { RoomView, Wing } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { checkbox, dbError, int, list, parseForm, requiredText, text, type FormState } from "./helpers";
 
@@ -12,7 +12,7 @@ const schema = z.object({
   floor: int("Étage", -5, 200),
   roomTypeId: int("Type de chambre", 1, Number.MAX_SAFE_INTEGER),
   view: z.nativeEnum(RoomView, { message: "Vue invalide" }),
-  planSide: z.nativeEnum(PlanSide, { message: "Position invalide" }),
+  planWing: z.nativeEnum(Wing, { message: "Aile invalide" }),
   planOrder: int("Ordre sur le plan", 0, 10000),
   sizeM2: z.union([z.literal("").transform(() => null), int("Surface", 1, 1000)]),
   accessible: checkbox,

@@ -4,7 +4,9 @@ import { saveFloor } from "@/app/actions/floors";
 import { ActionForm } from "@/components/action-form";
 import { EvacuationCheck } from "@/components/evacuation-check";
 import { TextField } from "@/components/fields";
-import { FloorPlanSvg, toPlanItems } from "@/components/floor-plan";
+import { FloorPlanSvg, planWarnings } from "@/components/floor-plan";
+import { prisma } from "@/lib/db";
+import { streetOf } from "@/lib/plan";
 import { formatMeters, unitsFromWidth } from "@/lib/evacuation";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { floorName, spaceKindColors, typePalette } from "@/lib/plan";
@@ -25,7 +27,8 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   const floor = parseFloor((await searchParams).etage, floors, floors.includes(1) ? 1 : floors[0]);
   const { rooms, spaces, roomTypes, settings, corridorWidthCm, check } = await loadFloor(floor);
   const corridorLabel = `${formatMeters(corridorWidthCm)} (${unitsFromWidth(corridorWidthCm)} UP)`;
-  const items = toPlanItems(rooms, spaces, roomTypes.map((t) => t.id), "pms", (id) => `/plans/espaces/${id}`);
+  const hotel = await prisma.hotel.findFirst({ select: { address: true } });
+  const warnings = planWarnings(rooms, spaces, corridorWidthCm);
   const typesHere = roomTypes.filter((t) => rooms.some((r) => r.roomTypeId === t.id));
 
   return (
@@ -64,10 +67,26 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
             {spaces.length} espaces
           </p>
         </div>
+        {warnings.length > 0 && (
+          <ul className="mb-3 space-y-1 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
+            {warnings.map((w) => (
+              <li key={w}>⚠ {w}</li>
+            ))}
+          </ul>
+        )}
         <p className="mb-2 text-xs text-stone-500 md:hidden">Faites glisser le plan pour le voir en entier.</p>
         <div className="overflow-x-auto">
-          <div className="min-w-[720px]">
-            <FloorPlanSvg items={items} mode="pms" title={`Plan du ${floorName(floor)}`} corridorLabel={corridorLabel} />
+          <div className="min-w-[680px]">
+            <FloorPlanSvg
+              rooms={rooms}
+              spaces={spaces}
+              roomTypeIds={roomTypes.map((t) => t.id)}
+              mode="pms"
+              corridorWidthCm={corridorWidthCm}
+              title={`Plan du ${floorName(floor)}`}
+              streetName={hotel ? streetOf(hotel.address) : undefined}
+              corridorLabel={corridorLabel}
+            />
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-stone-100 pt-3 text-sm text-stone-600">
@@ -91,7 +110,8 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
       <p className="mt-3 text-xs text-stone-500">
-        Les largeurs sont proportionnelles aux surfaces. Pour déplacer une chambre sur le plan, changez sa position dans sa fiche.
+        Plan à l&apos;échelle : chaque chambre est dessinée avec sa surface réelle (profondeur 4,20 m de la porte à la fenêtre),
+        avec la salle de bain (SdB) côté couloir et le lit côté fenêtre. Pour déplacer une chambre, changez son aile ou son ordre dans sa fiche.
       </p>
 
       <section className="mt-6 grid gap-4 md:grid-cols-2">

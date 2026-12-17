@@ -1,7 +1,7 @@
 import type { Space } from "@prisma/client";
 import { ActionForm, type FormState } from "@/components/action-form";
 import { CheckboxField, FormSection, SelectField, TextArea, TextField } from "@/components/fields";
-import { planSideLabels, spaceKindLabels } from "@/lib/plan";
+import { rowLabels, spaceKindLabels, wingLabels } from "@/lib/plan";
 
 export function SpaceForm({
   action,
@@ -49,10 +49,16 @@ export function SpaceForm({
       </FormSection>
       <FormSection title="Position sur le plan">
         <SelectField
-          label="Emplacement"
-          name="planSide"
-          defaultValue={space?.planSide ?? "TOP"}
-          options={Object.entries(planSideLabels).map(([value, label]) => ({ value, label }))}
+          label="Aile du bâtiment"
+          name="planWing"
+          defaultValue={space?.planWing ?? "NORD"}
+          options={Object.entries(wingLabels).map(([value, label]) => ({ value, label }))}
+        />
+        <SelectField
+          label="Côté"
+          name="planRow"
+          defaultValue={space?.planRow ?? "FACADE"}
+          options={Object.entries(rowLabels).map(([value, label]) => ({ value, label }))}
         />
         <TextField
           label="Ordre"
@@ -60,15 +66,24 @@ export function SpaceForm({
           type="number"
           min={0}
           defaultValue={space?.planOrder ?? 0}
-          hint="De gauche à droite (ou de haut en bas aux extrémités). Les chambres sont à 10, 20, 30…"
+          hint="Le long du couloir, dans le sens des aiguilles d'une montre. Les chambres sont à 10, 20, 30…"
         />
         <TextField
-          label="Largeur sur le plan"
-          name="planWidth"
+          label="Longueur le long du couloir"
+          name="planWidthCm"
           type="number"
-          min={1}
-          defaultValue={space?.planWidth ?? 20}
-          hint="Comparable à une surface : une chambre de 20 m² vaut 20."
+          min={0}
+          suffix="cm"
+          defaultValue={space?.planWidthCm ?? 200}
+        />
+        <TextField
+          label="Profondeur (côté cour)"
+          name="planDepthCm"
+          type="number"
+          min={50}
+          suffix="cm"
+          defaultValue={space?.planDepthCm}
+          hint="Seulement pour un espace en saillie dans la cour."
         />
       </FormSection>
     </ActionForm>

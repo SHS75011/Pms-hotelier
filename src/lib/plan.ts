@@ -1,4 +1,4 @@
-import type { PlanSide, SpaceKind } from "@prisma/client";
+import type { PlanRow, SpaceKind, Wing } from "@prisma/client";
 
 /** Couleurs par type de chambre (dans l'ordre d'affichage des types). */
 export const typePalette = [
@@ -21,6 +21,7 @@ export const spaceKindLabels: Record<SpaceKind, string> = {
   BIEN_ETRE: "Bien-être",
   PERSONNEL: "Personnel",
   BUREAU: "Bureau",
+  EXTERIEUR: "Extérieur",
 };
 
 export const spaceKindColors: Record<SpaceKind, { fill: string; stroke: string; text: string }> = {
@@ -34,17 +35,30 @@ export const spaceKindColors: Record<SpaceKind, { fill: string; stroke: string; 
   BIEN_ETRE: { fill: "#cffafe", stroke: "#22d3ee", text: "#164e63" },
   PERSONNEL: { fill: "#f1f5f9", stroke: "#94a3b8", text: "#334155" },
   BUREAU: { fill: "#f1f5f9", stroke: "#94a3b8", text: "#334155" },
+  EXTERIEUR: { fill: "#ecfccb", stroke: "#a3e635", text: "#365314" },
 };
 
-export const planSideLabels: Record<PlanSide, string> = {
-  TOP: "Rangée du haut (côté rue)",
-  BOTTOM: "Rangée du bas (côté cour)",
-  LEFT: "Extrémité gauche",
-  RIGHT: "Extrémité droite",
+export const wingLabels: Record<Wing, string> = {
+  NORD: "Aile nord",
+  EST: "Aile est",
+  SUD: "Aile sud",
+  OUEST: "Aile ouest",
+};
+
+export const rowLabels: Record<PlanRow, string> = {
+  FACADE: "Côté façade (sur rue)",
+  COUR: "Côté cour (en saillie dans la cour)",
+  CENTRE: "Dans la cour (occupe toute la cour)",
 };
 
 export function floorName(floor: number): string {
   if (floor < 0) return floor === -1 ? "Sous-sol (-1)" : `Sous-sol (${floor})`;
   if (floor === 0) return "Rez-de-chaussée";
   return `${floor}${floor === 1 ? "er" : "e"} étage`;
+}
+
+/** « 18 rue des Artistes » → « Rue des Artistes » */
+export function streetOf(address: string): string {
+  const street = address.replace(/^\s*\d+\s*(bis|ter)?\s*,?\s*/i, "").trim();
+  return street ? street.charAt(0).toUpperCase() + street.slice(1) : "Rue";
 }

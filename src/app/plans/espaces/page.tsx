@@ -7,7 +7,7 @@ import { floorName, spaceKindLabels } from "@/lib/plan";
 export const metadata: Metadata = { title: "Espaces et locaux" };
 
 export default async function SpacesPage() {
-  const spaces = await prisma.space.findMany({ orderBy: [{ floor: "desc" }, { planSide: "asc" }, { planOrder: "asc" }] });
+  const spaces = await prisma.space.findMany({ orderBy: [{ floor: "desc" }, { planWing: "asc" }, { planOrder: "asc" }] });
   const floors = [...new Set(spaces.map((s) => s.floor))];
   return (
     <>
