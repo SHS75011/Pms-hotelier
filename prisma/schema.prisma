@@ -1,0 +1,174 @@
+// Schéma de la base de données du PMS.
+// Les montants sont stockés en centimes (entiers) pour éviter les erreurs d'arrondi.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Fiche de l'établissement (une seule ligne pour l'instant).
+model Hotel {
+  id                   Int      @id @default(autoincrement())
+  name                 String
+  stars                Int      @default(4)
+  description          String   @default("")
+  address              String
+  postalCode           String
+  city                 String
+  country              String   @default("France")
+  phone                String   @default("")
+  email                String   @default("")
+  website              String   @default("")
+  checkInTime          String   @default("15:00")
+  checkOutTime         String   @default("11:00")
+  currency             String   @default("EUR")
+  /// TVA sur l'hébergement, en pourcentage (ex. 10)
+  vatRate              Decimal  @default(10) @db.Decimal(5, 2)
+  /// Taxe de séjour par personne et par nuit, en centimes
+  cityTaxCents         Int      @default(0)
+  /// Prix du petit-déjeuner par personne, en centimes
+  breakfastPriceCents  Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+enum BedType {
+  DOUBLE
+  QUEEN
+  KING
+  TWIN
+  KING_OR_TWIN
+  SINGLE
+}
+
+enum RoomView {
+  MER
+  JARDIN
+  COUR
+  VILLE
+  PATIO
+  PISCINE
+}
+
+/// Catégorie de chambres vendue (Classique, Deluxe, Suite…).
+model RoomType {
+  id             Int         @id @default(autoincrement())
+  code           String      @unique
+  name           String
+  description    String      @default("")
+  bedType        BedType     @default(DOUBLE)
+  sizeM2         Int?
+  /// Nombre de personnes incluses dans le tarif
+  baseOccupancy  Int         @default(2)
+  maxAdults      Int         @default(2)
+  maxChildren    Int         @default(0)
+  /// Tarif de base (hors saison), par nuit, en centimes
+  basePriceCents Int
+  /// Supplément par personne au-delà de l'occupation de base, en centimes
+  extraPersonCents Int       @default(0)
+  amenities      String[]
+  sortOrder      Int         @default(0)
+  rooms          Room[]
+  seasonRates    SeasonRate[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+/// Chambre physique.
+model Room {
+  id          Int      @id @default(autoincrement())
+  number      String   @unique
+  floor       Int
+  roomTypeId  Int
+  roomType    RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
+  view        RoomView @default(COUR)
+  /// Accessible aux personnes à mobilité réduite
+  accessible  Boolean  @default(false)
+  smoking     Boolean  @default(false)
+  /// Numéro de la chambre communicante, le cas échéant
+  connectingRoom String?
+  /// Spécificités propres à la chambre (balcon, baignoire, cheminée…)
+  features    String[]
+  notes       String   @default("")
+  /// Une chambre inactive n'est pas vendue (travaux, usage interne…)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/// Période tarifaire (basse, moyenne, haute saison, événements…).
+model Season {
+  id                    Int          @id @default(autoincrement())
+  name                  String
+  startDate             DateTime     @db.Date
+  /// Dernière nuit incluse dans la saison
+  endDate               DateTime     @db.Date
+  color                 String       @default("#64748b")
+  /// En cas de chevauchement, la saison de plus haute priorité l'emporte
+  priority              Int          @default(0)
+  /// Durée minimale de séjour imposée pendant la saison
+  minStay               Int          @default(1)
+  /// Supplément appliqué aux nuits du vendredi et du samedi, en %
+  weekendSupplementPct  Int          @default(0)
+  rates                 SeasonRate[]
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+}
+
+/// Prix d'un type de chambre pour une saison donnée (par nuit, en centimes).
+model SeasonRate {
+  id         Int      @id @default(autoincrement())
+  seasonId   Int
+  season     Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  roomTypeId Int
+  roomType   RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+  priceCents Int
+
+  @@unique([seasonId, roomTypeId])
+}
+
+enum PenaltyType {
+  NONE
+  FIRST_NIGHT
+  PERCENT
+  FULL_STAY
+}
+
+/// Conditions d'annulation.
+model CancellationPolicy {
+  id               Int         @id @default(autoincrement())
+  name             String
+  description      String      @default("")
+  /// Annulation gratuite jusqu'à X heures avant l'arrivée (0 = jamais gratuite)
+  freeUntilHours   Int         @default(48)
+  /// Pénalité appliquée en cas d'annulation tardive ou de non-présentation
+  penaltyType      PenaltyType @default(FIRST_NIGHT)
+  /// Pourcentage du séjour retenu si penaltyType = PERCENT
+  penaltyPercent   Int         @default(0)
+  /// Acompte demandé à la réservation, en % du séjour
+  depositPercent   Int         @default(0)
+  ratePlans        RatePlan[]
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+/// Offre commerciale (Flexible, Non remboursable, Petit-déjeuner inclus…).
+model RatePlan {
+  id                   Int                @id @default(autoincrement())
+  code                 String             @unique
+  name                 String
+  description          String             @default("")
+  /// Ajustement en % par rapport au prix de la saison (ex. -10)
+  adjustmentPct        Int                @default(0)
+  breakfastIncluded    Boolean            @default(false)
+  minStay              Int                @default(1)
+  active               Boolean            @default(true)
+  cancellationPolicyId Int
+  cancellationPolicy   CancellationPolicy @relation(fields: [cancellationPolicyId], references: [id], onDelete: Restrict)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+}

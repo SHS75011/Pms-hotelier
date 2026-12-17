@@ -1,0 +1,57 @@
+import type { Room, RoomType } from "@prisma/client";
+import { ActionForm, type FormState } from "@/components/action-form";
+import { CheckboxField, FormSection, SelectField, TextArea, TextField } from "@/components/fields";
+import { viewLabels } from "@/lib/format";
+
+export function RoomForm({
+  action,
+  room,
+  roomTypes,
+}: {
+  action: (s: FormState, f: FormData) => Promise<FormState>;
+  room?: Room;
+  roomTypes: Pick<RoomType, "id" | "name" | "code">[];
+}) {
+  return (
+    <ActionForm action={action} className="max-w-3xl">
+      <FormSection title="Chambre">
+        <TextField label="Numéro" name="number" defaultValue={room?.number} required />
+        <TextField label="Étage" name="floor" type="number" defaultValue={room?.floor ?? 1} required />
+        <SelectField
+          label="Type de chambre"
+          name="roomTypeId"
+          defaultValue={room ? String(room.roomTypeId) : undefined}
+          options={roomTypes.map((t) => ({ value: String(t.id), label: `${t.name} (${t.code})` }))}
+        />
+        <SelectField
+          label="Vue"
+          name="view"
+          defaultValue={room?.view ?? "COUR"}
+          options={Object.entries(viewLabels).map(([value, label]) => ({ value, label }))}
+        />
+        <TextField
+          label="Chambre communicante"
+          name="connectingRoom"
+          defaultValue={room?.connectingRoom}
+          hint="Numéro de la chambre reliée, si elle existe."
+        />
+      </FormSection>
+
+      <fieldset className="card space-y-3">
+        <h2 className="text-base font-semibold text-stone-900">Caractéristiques</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <CheckboxField label="En service" name="active" defaultChecked={room?.active ?? true} hint="Décocher si la chambre n'est pas vendable." />
+          <CheckboxField label="Accessible PMR" name="accessible" defaultChecked={room?.accessible} />
+          <CheckboxField label="Fumeur" name="smoking" defaultChecked={room?.smoking} />
+        </div>
+        <TextArea
+          label="Spécificités"
+          name="features"
+          defaultValue={room?.features.join("\n")}
+          hint="Une par ligne : balcon, baignoire îlot, cheminée…"
+        />
+        <TextArea label="Notes internes" name="notes" defaultValue={room?.notes} />
+      </fieldset>
+    </ActionForm>
+  );
+}
