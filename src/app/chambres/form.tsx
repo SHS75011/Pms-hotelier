@@ -30,6 +30,15 @@ export function RoomForm({
           options={Object.entries(viewLabels).map(([value, label]) => ({ value, label }))}
         />
         <TextField
+          label="Surface"
+          name="sizeM2"
+          type="number"
+          min={1}
+          suffix="m²"
+          defaultValue={room?.sizeM2}
+          hint="Laisser vide pour reprendre la surface du type."
+        />
+        <TextField
           label="Chambre communicante"
           name="connectingRoom"
           defaultValue={room?.connectingRoom}

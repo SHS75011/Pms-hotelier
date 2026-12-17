@@ -25,7 +25,7 @@ chambres, état des chambres, facturation et relation client.
 | Tableau de bord | Chiffres clés, prix de ce soir par type, saison en cours et à venir |
 | Fiche hôtel | Identité, coordonnées, horaires, TVA, taxe de séjour, prix du petit-déjeuner |
 | Types de chambres | Literie, surface, capacité, tarif de base, supplément par personne, équipements |
-| Plan des étages | Les 60 chambres étage par étage, colorées par type |
+| Plan des étages | Les 60 chambres étage par étage (12, 12, 12, 9, 8, 7), colorées par type |
 | Chambres | Numéro, étage, type, vue, PMR, chambre communicante, spécificités, en service ou non |
 | Tarifs et saisons | Prix des 14 prochaines nuits, grille par saison, séjour minimum, supplément week-end |
 | Offres et annulation | Offres (flexible, non remboursable, petit-déjeuner inclus…) et leurs conditions |

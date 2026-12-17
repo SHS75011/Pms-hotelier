@@ -95,7 +95,12 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
                         <span className="font-serif text-2xl text-stone-900">{r.number}</span>
                         {r.active ? <Badge tone="teal">En service</Badge> : <Badge tone="red">Hors service</Badge>}
                       </div>
-                      <p className="text-sm font-medium text-stone-700">{r.roomType.name}</p>
+                      <p className="text-sm font-medium text-stone-700">
+                        {r.roomType.name}
+                        {(r.sizeM2 ?? r.roomType.sizeM2) && (
+                          <span className="font-normal text-stone-500"> · {r.sizeM2 ?? r.roomType.sizeM2} m²</span>
+                        )}
+                      </p>
                       <div className="flex flex-wrap gap-1.5">
                         <Badge tone={r.view === "TOITS" || r.view === "MONUMENT" ? "sky" : "stone"}>{viewLabels[r.view]}</Badge>
                         {r.accessible && <Badge tone="violet">PMR</Badge>}

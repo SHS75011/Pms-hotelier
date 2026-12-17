@@ -12,6 +12,7 @@ const schema = z.object({
   floor: int("Étage", -5, 200),
   roomTypeId: int("Type de chambre", 1, Number.MAX_SAFE_INTEGER),
   view: z.nativeEnum(RoomView, { message: "Vue invalide" }),
+  sizeM2: z.union([z.literal("").transform(() => null), int("Surface", 1, 1000)]),
   accessible: checkbox,
   smoking: checkbox,
   connectingRoom: text(10).transform((v) => v || null),

@@ -43,34 +43,34 @@ async function main() {
     amenities: string[];
   }[] = [
     {
-      code: "CLA", name: "Chambre Classique", bedType: "QUEEN", sizeM2: 16, baseOccupancy: 2,
+      code: "CLA", name: "Chambre Classique", bedType: "QUEEN", sizeM2: 18, baseOccupancy: 2,
       maxAdults: 2, maxChildren: 0, base: 190, extra: 0,
       description: "Chambre cosy et fonctionnelle, idéale pour un séjour en solo ou en couple.",
       amenities: ["Wi-Fi", "Climatisation", "Douche à l'italienne", "Coffre-fort", "Plateau de courtoisie", "Télévision"],
     },
     {
-      code: "SUP", name: "Chambre Supérieure", bedType: "KING_OR_TWIN", sizeM2: 20, baseOccupancy: 2,
+      code: "SUP", name: "Chambre Supérieure", bedType: "KING_OR_TWIN", sizeM2: 23, baseOccupancy: 2,
       maxAdults: 2, maxChildren: 1, base: 230, extra: 40,
       description: "Plus spacieuse, lit king size ou lits jumeaux, coin bureau.",
       amenities: ["Wi-Fi", "Climatisation", "Douche à l'italienne", "Coffre-fort", "Machine à café", "Minibar", "Télévision"],
     },
     {
-      code: "DLX", name: "Chambre Deluxe", bedType: "KING", sizeM2: 25, baseOccupancy: 2,
+      code: "DLX", name: "Chambre Deluxe", bedType: "KING", sizeM2: 29, baseOccupancy: 2,
       maxAdults: 2, maxChildren: 1, base: 290, extra: 40,
       description: "Étages élevés, salle de bain avec baignoire, décoration Art déco.",
       amenities: ["Wi-Fi", "Climatisation", "Baignoire", "Coffre-fort", "Machine à café", "Minibar", "Peignoirs", "Télévision"],
     },
     {
-      code: "EXE", name: "Chambre Exécutive", bedType: "KING", sizeM2: 30, baseOccupancy: 2,
+      code: "EXE", name: "Chambre Exécutive", bedType: "KING", sizeM2: 35, baseOccupancy: 2,
       maxAdults: 3, maxChildren: 1, base: 360, extra: 50,
       description: "Coin salon, grand bureau et accès au salon exécutif (petit-déjeuner et rafraîchissements).",
       amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Coin salon", "Accès salon exécutif", "Machine à café", "Minibar", "Peignoirs", "Enceinte Bluetooth"],
     },
     {
-      code: "SUI", name: "Suite", bedType: "KING", sizeM2: 45, baseOccupancy: 2,
+      code: "SUI", name: "Suite", bedType: "KING", sizeM2: 47, baseOccupancy: 2,
       maxAdults: 3, maxChildren: 2, base: 520, extra: 50,
-      description: "Chambre et salon séparés, au dernier étage, vue sur les toits de Paris.",
-      amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Salon séparé", "Canapé-lit", "Accès salon exécutif", "Machine à café", "Minibar", "Peignoirs", "Enceinte Bluetooth"],
+      description: "Chambre et salon séparés, au dernier étage, avec terrasse privée et vue sur les toits de Paris.",
+      amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Salon séparé", "Terrasse privée", "Canapé-lit", "Accès salon exécutif", "Machine à café", "Minibar", "Peignoirs", "Enceinte Bluetooth"],
     },
   ];
 
@@ -86,50 +86,57 @@ async function main() {
     typeByCode[t.code] = { id: created.id, base: t.base };
   }
 
-  // Plan : 6 étages de 10 chambres (x01 à x10). Les numéros impairs donnent sur la rue,
-  // les pairs sur la cour ; les catégories montent avec les étages.
+  // Plan des étages validé par la direction : 60 chambres sur 6 étages.
+  // Aux 1er, 2e et 3e, une Supérieure et une Classique communicantes à chaque bout du couloir.
   const floorPlan: Record<number, string[]> = {
-    1: ["CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA"],
-    2: ["CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA"],
-    3: ["SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP"],
-    4: ["SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "DLX", "DLX", "DLX", "DLX"],
-    5: ["DLX", "DLX", "DLX", "DLX", "DLX", "DLX", "DLX", "DLX", "EXE", "EXE"],
-    6: ["EXE", "EXE", "EXE", "EXE", "EXE", "EXE", "SUI", "SUI", "SUI", "SUI"],
+    1: ["SUP", "CLA", "CLA", "CLA", "CLA", "SUP", "SUP", "CLA", "CLA", "CLA", "CLA", "SUP"],
+    2: ["SUP", "CLA", "CLA", "CLA", "CLA", "SUP", "SUP", "CLA", "CLA", "CLA", "CLA", "SUP"],
+    3: ["SUP", "CLA", "CLA", "CLA", "CLA", "SUP", "SUP", "CLA", "CLA", "CLA", "CLA", "SUP"],
+    4: ["SUP", "SUP", "SUP", "SUP", "SUP", "DLX", "DLX", "DLX", "DLX"],
+    5: ["DLX", "DLX", "DLX", "DLX", "DLX", "EXE", "EXE", "EXE"],
+    6: ["EXE", "EXE", "EXE", "EXE", "SUI", "SUI", "SUI"],
   };
-  const specifics: Record<string, { accessible?: boolean; connectingRoom?: string; features?: string[]; notes?: string; active?: boolean; view?: RoomView }> = {
-    "101": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"] },
-    "102": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"], view: "PATIO" },
-    "104": { view: "PATIO", features: ["Accès direct au patio"] },
-    "106": { view: "PATIO" },
-    "203": { connectingRoom: "205" },
-    "205": { connectingRoom: "203" },
+  // Paires de chambres communicantes.
+  const connecting: [string, string][] = [
+    ["101", "102"], ["111", "112"],
+    ["201", "202"], ["211", "212"],
+    ["301", "302"], ["311", "312"],
+    ["405", "406"],
+    ["505", "506"],
+    ["606", "607"],
+  ];
+  const connectedTo: Record<string, string> = {};
+  for (const [x, y] of connecting) {
+    connectedTo[x] = y;
+    connectedTo[y] = x;
+  }
+  const specifics: Record<string, { accessible?: boolean; features?: string[]; notes?: string; active?: boolean; view?: RoomView; sizeM2?: number }> = {
+    "103": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"], view: "PATIO" },
+    "104": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"], view: "PATIO" },
     "208": { notes: "Rénovation de la salle de bain jusqu'à fin janvier.", active: false },
-    "304": { connectingRoom: "306" },
-    "306": { connectingRoom: "304" },
-    "407": { features: ["Balcon filant"] },
-    "409": { features: ["Balcon filant"] },
     "501": { features: ["Balcon filant"], view: "MONUMENT" },
     "503": { features: ["Balcon filant"], view: "MONUMENT" },
-    "509": { features: ["Balcon"], view: "TOITS" },
-    "510": { features: ["Balcon"] },
     "601": { view: "TOITS" },
+    "602": { view: "TOITS" },
     "603": { view: "TOITS" },
-    "605": { view: "TOITS" },
-    "607": { view: "MONUMENT", features: ["Terrasse 12 m²"], notes: "Suite signature." },
-    "608": { view: "TOITS", accessible: true, features: ["Douche accessible PMR"] },
-    "609": { view: "MONUMENT", features: ["Terrasse 10 m²"], connectingRoom: "610" },
-    "610": { view: "TOITS", connectingRoom: "609", notes: "Peut former un appartement familial avec la 609." },
+    "604": { view: "TOITS", accessible: true, features: ["Douche accessible PMR"] },
+    "605": { view: "MONUMENT", features: ["Terrasse 14 m²"], sizeM2: 51, notes: "Suite signature." },
+    "606": { view: "TOITS", features: ["Terrasse 10 m²"], sizeM2: 47 },
+    "607": { view: "TOITS", features: ["Terrasse 12 m²"], sizeM2: 49, notes: "Peut former un appartement familial avec la 606." },
   };
   for (const [floorStr, codes] of Object.entries(floorPlan)) {
     const floor = Number(floorStr);
     for (const [i, code] of codes.entries()) {
       const number = `${floor}${String(i + 1).padStart(2, "0")}`;
       const sp = specifics[number] ?? {};
+      // Les Classiques font 18 ou 19 m² selon leur position.
+      const size = sp.sizeM2 ?? (code === "CLA" ? (i % 2 === 0 ? 19 : 18) : null);
       await prisma.room.create({
         data: {
           number, floor, roomTypeId: typeByCode[code].id,
           view: sp.view ?? ((i + 1) % 2 === 1 ? "RUE" : "COUR"),
-          accessible: sp.accessible ?? false, connectingRoom: sp.connectingRoom ?? null,
+          sizeM2: size,
+          accessible: sp.accessible ?? false, connectingRoom: connectedTo[number] ?? null,
           features: sp.features ?? [], notes: sp.notes ?? "", active: sp.active ?? true,
         },
       });

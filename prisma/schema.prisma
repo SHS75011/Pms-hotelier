@@ -86,6 +86,8 @@ model Room {
   roomTypeId  Int
   roomType    RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
   view        RoomView @default(RUE)
+  /// Surface propre à la chambre, si elle diffère de celle du type
+  sizeM2      Int?
   /// Accessible aux personnes à mobilité réduite
   accessible  Boolean  @default(false)
   smoking     Boolean  @default(false)

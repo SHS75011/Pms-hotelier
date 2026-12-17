@@ -71,14 +71,14 @@ export default async function FloorPlanPage() {
                   {floorRooms.length} chambres · {summary}
                 </p>
               </div>
-              <div className="grid grid-cols-5 gap-2 md:grid-cols-10">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 xl:grid-cols-12">
                 {floorRooms.map((r) => {
                   const c = colorOf(r.roomTypeId);
                   return (
                     <Link
                       key={r.id}
                       href={`/chambres/${r.id}`}
-                      title={`${r.number} · ${r.roomType.name} · ${viewLabels[r.view]}${r.active ? "" : " · hors service"}`}
+                      title={`${r.number} · ${r.roomType.name} · ${r.sizeM2 ?? r.roomType.sizeM2 ?? "?"} m² · ${viewLabels[r.view]}${r.active ? "" : " · hors service"}`}
                       className={`flex aspect-square flex-col items-center justify-center rounded-lg ring-1 transition hover:scale-105 hover:shadow ${
                         r.active ? c.tile : "bg-stone-100 text-stone-400 ring-2 ring-red-400"
                       }`}
@@ -87,6 +87,7 @@ export default async function FloorPlanPage() {
                       <span className="text-[10px] font-medium uppercase tracking-wide opacity-80">
                         {r.active ? r.roomType.code : "H.S."}
                       </span>
+                      <span className="text-[10px] opacity-70">{r.sizeM2 ?? r.roomType.sizeM2} m²</span>
                       <span className="h-3 text-[10px] leading-3">
                         {r.accessible && "♿"}
                         {r.connectingRoom && "⇄"}

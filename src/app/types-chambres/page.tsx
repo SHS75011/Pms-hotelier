@@ -6,10 +6,19 @@ import { bedTypeLabels, euros } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Types de chambres" };
 
+/** « 18 m² » ou « 18 à 19 m² » selon les surfaces propres aux chambres. */
+function sizeRange(typeSize: number, roomSizes: (number | null)[]) {
+  const sizes = roomSizes.map((s) => s ?? typeSize);
+  if (sizes.length === 0) return `${typeSize} m²`;
+  const min = Math.min(...sizes);
+  const max = Math.max(...sizes);
+  return min === max ? `${min} m²` : `${min} à ${max} m²`;
+}
+
 export default async function RoomTypesPage() {
   const types = await prisma.roomType.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: { _count: { select: { rooms: true } } },
+    include: { _count: { select: { rooms: true } }, rooms: { select: { sizeM2: true } } },
   });
   return (
     <>
@@ -41,7 +50,7 @@ export default async function RoomTypesPage() {
               <p className="text-sm text-stone-600">{t.description}</p>
               <div className="flex flex-wrap gap-1.5">
                 <Badge tone="teal">{t._count.rooms} chambre{t._count.rooms > 1 ? "s" : ""}</Badge>
-                {t.sizeM2 && <Badge>{t.sizeM2} m²</Badge>}
+                {t.sizeM2 && <Badge>{sizeRange(t.sizeM2, t.rooms.map((r) => r.sizeM2))}</Badge>}
                 <Badge>{bedTypeLabels[t.bedType]}</Badge>
                 <Badge>
                   {t.maxAdults} adulte{t.maxAdults > 1 ? "s" : ""}
