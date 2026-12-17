@@ -1,4 +1,4 @@
-// Données de démonstration : un boutique hôtel fictif à Marseille.
+// Données de démonstration : un boutique hôtel fictif de 60 chambres à Paris 14e.
 // Lancer avec : npm run db:seed (efface et recrée toutes les données).
 import { PrismaClient, type BedType, type RoomView } from "@prisma/client";
 
@@ -17,23 +17,23 @@ async function main() {
 
   await prisma.hotel.create({
     data: {
-      name: "Maison Azur",
+      name: "Hôtel Le Quatorze",
       stars: 4,
       description:
-        "Boutique hôtel de 16 chambres installé dans une maison d'armateur du XIXe siècle, entre le Vieux-Port et la Corniche. Jardin méditerranéen, rooftop avec vue sur la mer.",
-      address: "12 rue des Pêcheurs",
-      postalCode: "13007",
-      city: "Marseille",
+        "Boutique hôtel de 60 chambres sur 6 étages, au cœur du 14e arrondissement, entre Montparnasse et Denfert-Rochereau. Bar à cocktails, patio végétalisé et suites avec vue sur les toits de Paris.",
+      address: "18 rue des Artistes",
+      postalCode: "75014",
+      city: "Paris",
       country: "France",
-      phone: "+33 4 91 00 00 00",
-      email: "bonjour@maison-azur.example",
-      website: "https://maison-azur.example",
+      phone: "+33 1 40 00 00 00",
+      email: "bonjour@le-quatorze.example",
+      website: "https://le-quatorze.example",
       checkInTime: "15:00",
-      checkOutTime: "11:00",
+      checkOutTime: "12:00",
       currency: "EUR",
       vatRate: 10,
-      cityTaxCents: eur(2.88),
-      breakfastPriceCents: eur(22),
+      cityTaxCents: eur(5.2),
+      breakfastPriceCents: eur(26),
     },
   });
 
@@ -43,34 +43,34 @@ async function main() {
     amenities: string[];
   }[] = [
     {
-      code: "CLA", name: "Chambre Classique", bedType: "QUEEN", sizeM2: 18, baseOccupancy: 2,
-      maxAdults: 2, maxChildren: 0, base: 140, extra: 0,
-      description: "Chambre cosy donnant sur la cour intérieure, calme et lumineuse.",
-      amenities: ["Wi-Fi", "Climatisation", "Douche à l'italienne", "Coffre-fort", "Plateau de courtoisie"],
+      code: "CLA", name: "Chambre Classique", bedType: "QUEEN", sizeM2: 16, baseOccupancy: 2,
+      maxAdults: 2, maxChildren: 0, base: 190, extra: 0,
+      description: "Chambre cosy et fonctionnelle, idéale pour un séjour en solo ou en couple.",
+      amenities: ["Wi-Fi", "Climatisation", "Douche à l'italienne", "Coffre-fort", "Plateau de courtoisie", "Télévision"],
     },
     {
-      code: "SUP", name: "Chambre Supérieure", bedType: "KING_OR_TWIN", sizeM2: 22, baseOccupancy: 2,
-      maxAdults: 2, maxChildren: 1, base: 170, extra: 35,
-      description: "Plus spacieuse, avec vue sur le jardin méditerranéen.",
-      amenities: ["Wi-Fi", "Climatisation", "Douche à l'italienne", "Coffre-fort", "Machine à café", "Minibar"],
+      code: "SUP", name: "Chambre Supérieure", bedType: "KING_OR_TWIN", sizeM2: 20, baseOccupancy: 2,
+      maxAdults: 2, maxChildren: 1, base: 230, extra: 40,
+      description: "Plus spacieuse, lit king size ou lits jumeaux, coin bureau.",
+      amenities: ["Wi-Fi", "Climatisation", "Douche à l'italienne", "Coffre-fort", "Machine à café", "Minibar", "Télévision"],
     },
     {
-      code: "DLX", name: "Deluxe Vue Mer", bedType: "KING", sizeM2: 26, baseOccupancy: 2,
-      maxAdults: 2, maxChildren: 1, base: 230, extra: 35,
-      description: "Vue dégagée sur la mer et les îles du Frioul.",
-      amenities: ["Wi-Fi", "Climatisation", "Baignoire", "Coffre-fort", "Machine à café", "Minibar", "Peignoirs"],
+      code: "DLX", name: "Chambre Deluxe", bedType: "KING", sizeM2: 25, baseOccupancy: 2,
+      maxAdults: 2, maxChildren: 1, base: 290, extra: 40,
+      description: "Étages élevés, salle de bain avec baignoire, décoration Art déco.",
+      amenities: ["Wi-Fi", "Climatisation", "Baignoire", "Coffre-fort", "Machine à café", "Minibar", "Peignoirs", "Télévision"],
     },
     {
-      code: "JSU", name: "Junior Suite Terrasse", bedType: "KING", sizeM2: 35, baseOccupancy: 2,
-      maxAdults: 3, maxChildren: 1, base: 320, extra: 45,
-      description: "Coin salon et terrasse privée meublée face à la mer.",
-      amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Terrasse privée", "Machine à café", "Minibar", "Peignoirs", "Enceinte Bluetooth"],
+      code: "EXE", name: "Chambre Exécutive", bedType: "KING", sizeM2: 30, baseOccupancy: 2,
+      maxAdults: 3, maxChildren: 1, base: 360, extra: 50,
+      description: "Coin salon, grand bureau et accès au salon exécutif (petit-déjeuner et rafraîchissements).",
+      amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Coin salon", "Accès salon exécutif", "Machine à café", "Minibar", "Peignoirs", "Enceinte Bluetooth"],
     },
     {
-      code: "SFA", name: "Suite Familiale", bedType: "KING", sizeM2: 48, baseOccupancy: 2,
-      maxAdults: 2, maxChildren: 2, base: 410, extra: 40,
-      description: "Deux espaces séparés : chambre parentale et coin enfants avec canapé-lit.",
-      amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Canapé-lit", "Machine à café", "Minibar", "Peignoirs", "Lit bébé sur demande"],
+      code: "SUI", name: "Suite", bedType: "KING", sizeM2: 45, baseOccupancy: 2,
+      maxAdults: 3, maxChildren: 2, base: 520, extra: 50,
+      description: "Chambre et salon séparés, au dernier étage, vue sur les toits de Paris.",
+      amenities: ["Wi-Fi", "Climatisation", "Baignoire et douche", "Salon séparé", "Canapé-lit", "Accès salon exécutif", "Machine à café", "Minibar", "Peignoirs", "Enceinte Bluetooth"],
     },
   ];
 
@@ -86,50 +86,72 @@ async function main() {
     typeByCode[t.code] = { id: created.id, base: t.base };
   }
 
-  const rooms: {
-    number: string; floor: number; type: string; view: RoomView; accessible?: boolean;
-    connectingRoom?: string; features?: string[]; notes?: string; active?: boolean;
-  }[] = [
-    { number: "101", floor: 1, type: "CLA", view: "COUR", accessible: true, features: ["Douche accessible PMR", "Barres d'appui"] },
-    { number: "102", floor: 1, type: "CLA", view: "COUR" },
-    { number: "103", floor: 1, type: "SUP", view: "JARDIN", connectingRoom: "104", features: ["Accès direct au jardin"] },
-    { number: "104", floor: 1, type: "SUP", view: "JARDIN", connectingRoom: "103" },
-    { number: "201", floor: 2, type: "CLA", view: "COUR" },
-    { number: "202", floor: 2, type: "CLA", view: "VILLE", features: ["Poutres apparentes"] },
-    { number: "203", floor: 2, type: "SUP", view: "JARDIN", features: ["Balcon"] },
-    { number: "204", floor: 2, type: "DLX", view: "MER" },
-    { number: "205", floor: 2, type: "DLX", view: "MER", features: ["Baignoire îlot"] },
-    { number: "301", floor: 3, type: "SUP", view: "VILLE", notes: "Rénovation de la salle de bain prévue en janvier.", active: false },
-    { number: "302", floor: 3, type: "DLX", view: "MER", features: ["Balcon"] },
-    { number: "303", floor: 3, type: "DLX", view: "MER", features: ["Balcon", "Cheminée décorative"] },
-    { number: "304", floor: 3, type: "JSU", view: "MER", features: ["Terrasse 12 m²"] },
-    { number: "401", floor: 4, type: "JSU", view: "MER", features: ["Terrasse 15 m²", "Baignoire îlot"] },
-    { number: "402", floor: 4, type: "SFA", view: "MER", features: ["Deux salles d'eau"], notes: "Idéale pour les familles avec enfants." },
-    { number: "403", floor: 4, type: "SFA", view: "JARDIN", accessible: true, features: ["Douche accessible PMR"] },
-  ];
-  for (const r of rooms) {
-    await prisma.room.create({
-      data: {
-        number: r.number, floor: r.floor, roomTypeId: typeByCode[r.type].id, view: r.view,
-        accessible: r.accessible ?? false, connectingRoom: r.connectingRoom ?? null,
-        features: r.features ?? [], notes: r.notes ?? "", active: r.active ?? true,
-      },
-    });
+  // Plan : 6 étages de 10 chambres (x01 à x10). Les numéros impairs donnent sur la rue,
+  // les pairs sur la cour ; les catégories montent avec les étages.
+  const floorPlan: Record<number, string[]> = {
+    1: ["CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA"],
+    2: ["CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA", "CLA"],
+    3: ["SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "SUP"],
+    4: ["SUP", "SUP", "SUP", "SUP", "SUP", "SUP", "DLX", "DLX", "DLX", "DLX"],
+    5: ["DLX", "DLX", "DLX", "DLX", "DLX", "DLX", "DLX", "DLX", "EXE", "EXE"],
+    6: ["EXE", "EXE", "EXE", "EXE", "EXE", "EXE", "SUI", "SUI", "SUI", "SUI"],
+  };
+  const specifics: Record<string, { accessible?: boolean; connectingRoom?: string; features?: string[]; notes?: string; active?: boolean; view?: RoomView }> = {
+    "101": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"] },
+    "102": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"], view: "PATIO" },
+    "104": { view: "PATIO", features: ["Accès direct au patio"] },
+    "106": { view: "PATIO" },
+    "203": { connectingRoom: "205" },
+    "205": { connectingRoom: "203" },
+    "208": { notes: "Rénovation de la salle de bain jusqu'à fin janvier.", active: false },
+    "304": { connectingRoom: "306" },
+    "306": { connectingRoom: "304" },
+    "407": { features: ["Balcon filant"] },
+    "409": { features: ["Balcon filant"] },
+    "501": { features: ["Balcon filant"], view: "MONUMENT" },
+    "503": { features: ["Balcon filant"], view: "MONUMENT" },
+    "509": { features: ["Balcon"], view: "TOITS" },
+    "510": { features: ["Balcon"] },
+    "601": { view: "TOITS" },
+    "603": { view: "TOITS" },
+    "605": { view: "TOITS" },
+    "607": { view: "MONUMENT", features: ["Terrasse 12 m²"], notes: "Suite signature." },
+    "608": { view: "TOITS", accessible: true, features: ["Douche accessible PMR"] },
+    "609": { view: "MONUMENT", features: ["Terrasse 10 m²"], connectingRoom: "610" },
+    "610": { view: "TOITS", connectingRoom: "609", notes: "Peut former un appartement familial avec la 609." },
+  };
+  for (const [floorStr, codes] of Object.entries(floorPlan)) {
+    const floor = Number(floorStr);
+    for (const [i, code] of codes.entries()) {
+      const number = `${floor}${String(i + 1).padStart(2, "0")}`;
+      const sp = specifics[number] ?? {};
+      await prisma.room.create({
+        data: {
+          number, floor, roomTypeId: typeByCode[code].id,
+          view: sp.view ?? ((i + 1) % 2 === 1 ? "RUE" : "COUR"),
+          accessible: sp.accessible ?? false, connectingRoom: sp.connectingRoom ?? null,
+          features: sp.features ?? [], notes: sp.notes ?? "", active: sp.active ?? true,
+        },
+      });
+    }
   }
 
-  // Saisons : un coefficient appliqué au tarif de base, arrondi à 5 €.
+  // Saisons parisiennes : coefficient appliqué au tarif de base, arrondi à 5 €.
+  // À Paris, le week-end est plutôt plus calme que la semaine (clientèle d'affaires).
   const seasons: {
     name: string; start: string; end: string; color: string; priority: number;
     minStay: number; weekend: number; coef: number;
   }[] = [
-    { name: "Basse saison hiver", start: "2026-11-02", end: "2026-12-17", color: "#0ea5e9", priority: 1, minStay: 1, weekend: 10, coef: 0.85 },
-    { name: "Fêtes de fin d'année", start: "2026-12-18", end: "2027-01-03", color: "#dc2626", priority: 5, minStay: 2, weekend: 0, coef: 1.25 },
-    { name: "Basse saison", start: "2027-01-04", end: "2027-03-31", color: "#0ea5e9", priority: 1, minStay: 1, weekend: 10, coef: 0.85 },
-    { name: "Moyenne saison printemps", start: "2027-04-01", end: "2027-06-30", color: "#f59e0b", priority: 1, minStay: 1, weekend: 15, coef: 1 },
-    { name: "Haute saison", start: "2027-07-01", end: "2027-08-31", color: "#e11d48", priority: 1, minStay: 2, weekend: 0, coef: 1.35 },
-    { name: "Moyenne saison automne", start: "2027-09-01", end: "2027-10-31", color: "#f59e0b", priority: 1, minStay: 1, weekend: 15, coef: 1 },
-    { name: "Salon nautique", start: "2027-10-14", end: "2027-10-17", color: "#7c3aed", priority: 10, minStay: 3, weekend: 0, coef: 1.5 },
-    { name: "Basse saison hiver", start: "2027-11-01", end: "2027-12-19", color: "#0ea5e9", priority: 1, minStay: 1, weekend: 10, coef: 0.85 },
+    { name: "Basse saison hiver", start: "2026-11-02", end: "2026-12-17", color: "#0ea5e9", priority: 1, minStay: 1, weekend: 0, coef: 0.85 },
+    { name: "Fêtes de fin d'année", start: "2026-12-18", end: "2027-01-03", color: "#dc2626", priority: 5, minStay: 2, weekend: 0, coef: 1.2 },
+    { name: "Basse saison", start: "2027-01-04", end: "2027-02-28", color: "#0ea5e9", priority: 1, minStay: 1, weekend: 0, coef: 0.85 },
+    { name: "Fashion Week (mars)", start: "2027-03-01", end: "2027-03-09", color: "#7c3aed", priority: 10, minStay: 3, weekend: 0, coef: 1.5 },
+    { name: "Moyenne saison", start: "2027-03-01", end: "2027-03-31", color: "#f59e0b", priority: 1, minStay: 1, weekend: 0, coef: 1 },
+    { name: "Haute saison printemps", start: "2027-04-01", end: "2027-06-30", color: "#e11d48", priority: 1, minStay: 1, weekend: 10, coef: 1.2 },
+    { name: "Été", start: "2027-07-01", end: "2027-08-31", color: "#f59e0b", priority: 1, minStay: 1, weekend: 10, coef: 0.95 },
+    { name: "Haute saison automne", start: "2027-09-01", end: "2027-10-31", color: "#e11d48", priority: 1, minStay: 1, weekend: 0, coef: 1.2 },
+    { name: "Fashion Week (automne)", start: "2027-09-27", end: "2027-10-05", color: "#7c3aed", priority: 10, minStay: 3, weekend: 0, coef: 1.5 },
+    { name: "Basse saison hiver", start: "2027-11-01", end: "2027-12-19", color: "#0ea5e9", priority: 1, minStay: 1, weekend: 0, coef: 0.85 },
   ];
   for (const s of seasons) {
     await prisma.season.create({
@@ -177,7 +199,7 @@ async function main() {
     ],
   });
 
-  console.log("Données de démonstration créées : Maison Azur, 5 types, 16 chambres, 8 saisons, 4 offres.");
+  console.log("Données de démonstration créées : Hôtel Le Quatorze, 5 types, 60 chambres, 10 saisons, 4 offres.");
 }
 
 main()

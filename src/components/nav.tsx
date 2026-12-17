@@ -8,7 +8,8 @@ const links = [
   { href: "/", label: "Tableau de bord", icon: "◧" },
   { href: "/hotel", label: "Fiche hôtel", icon: "⌂" },
   { href: "/types-chambres", label: "Types de chambres", icon: "▦" },
-  { href: "/chambres", label: "Chambres", icon: "▢" },
+  { href: "/chambres/plan", label: "Plan des étages", icon: "▤" },
+  { href: "/chambres", label: "Liste des chambres", icon: "▢" },
   { href: "/tarifs", label: "Tarifs et saisons", icon: "€" },
   { href: "/tarifs/conditions", label: "Offres et annulation", icon: "✓" },
   { href: "/tarifs/simulateur", label: "Simulateur de prix", icon: "∑" },
@@ -16,6 +17,7 @@ const links = [
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
+  if (href === "/chambres") return pathname.startsWith("/chambres") && !pathname.startsWith("/chambres/plan");
   if (href === "/tarifs") return pathname === "/tarifs" || pathname.startsWith("/tarifs/saisons");
   if (href === "/tarifs/conditions")
     return ["/tarifs/conditions", "/tarifs/offres", "/tarifs/annulation"].some((p) => pathname.startsWith(p));

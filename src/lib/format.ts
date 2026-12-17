@@ -10,12 +10,12 @@ export const bedTypeLabels: Record<BedType, string> = {
 };
 
 export const viewLabels: Record<RoomView, string> = {
-  MER: "Vue mer",
+  RUE: "Côté rue",
+  COUR: "Côté cour",
   JARDIN: "Vue jardin",
-  COUR: "Vue cour",
-  VILLE: "Vue ville",
   PATIO: "Vue patio",
-  PISCINE: "Vue piscine",
+  TOITS: "Vue sur les toits",
+  MONUMENT: "Vue monument",
 };
 
 export const penaltyLabels: Record<PenaltyType, string> = {

@@ -26,7 +26,7 @@ export function RoomForm({
         <SelectField
           label="Vue"
           name="view"
-          defaultValue={room?.view ?? "COUR"}
+          defaultValue={room?.view ?? "RUE"}
           options={Object.entries(viewLabels).map(([value, label]) => ({ value, label }))}
         />
         <TextField

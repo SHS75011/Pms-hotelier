@@ -2,7 +2,7 @@
 CREATE TYPE "BedType" AS ENUM ('DOUBLE', 'QUEEN', 'KING', 'TWIN', 'KING_OR_TWIN', 'SINGLE');
 
 -- CreateEnum
-CREATE TYPE "RoomView" AS ENUM ('MER', 'JARDIN', 'COUR', 'VILLE', 'PATIO', 'PISCINE');
+CREATE TYPE "RoomView" AS ENUM ('RUE', 'COUR', 'JARDIN', 'PATIO', 'TOITS', 'MONUMENT');
 
 -- CreateEnum
 CREATE TYPE "PenaltyType" AS ENUM ('NONE', 'FIRST_NIGHT', 'PERCENT', 'FULL_STAY');
@@ -59,7 +59,7 @@ CREATE TABLE "Room" (
     "number" TEXT NOT NULL,
     "floor" INTEGER NOT NULL,
     "roomTypeId" INTEGER NOT NULL,
-    "view" "RoomView" NOT NULL DEFAULT 'COUR',
+    "view" "RoomView" NOT NULL DEFAULT 'RUE',
     "accessible" BOOLEAN NOT NULL DEFAULT false,
     "smoking" BOOLEAN NOT NULL DEFAULT false,
     "connectingRoom" TEXT,

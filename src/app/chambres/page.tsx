@@ -31,9 +31,10 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
         title="Chambres"
         description={`${total} chambres au total. Filtrez par type, vue ou statut.`}
         actions={
-          <Link href="/chambres/nouvelle" className="btn-primary">
-            + Nouvelle chambre
-          </Link>
+          <>
+            <Link href="/chambres/plan" className="btn-secondary">Plan des étages</Link>
+            <Link href="/chambres/nouvelle" className="btn-primary">+ Nouvelle chambre</Link>
+          </>
         }
       />
 
@@ -96,7 +97,7 @@ export default async function RoomsPage({ searchParams }: { searchParams: Promis
                       </div>
                       <p className="text-sm font-medium text-stone-700">{r.roomType.name}</p>
                       <div className="flex flex-wrap gap-1.5">
-                        <Badge tone={r.view === "MER" ? "sky" : "stone"}>{viewLabels[r.view]}</Badge>
+                        <Badge tone={r.view === "TOITS" || r.view === "MONUMENT" ? "sky" : "stone"}>{viewLabels[r.view]}</Badge>
                         {r.accessible && <Badge tone="violet">PMR</Badge>}
                         {r.connectingRoom && <Badge tone="amber">Communique avec {r.connectingRoom}</Badge>}
                       </div>

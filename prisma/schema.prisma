@@ -46,12 +46,12 @@ enum BedType {
 }
 
 enum RoomView {
-  MER
-  JARDIN
+  RUE
   COUR
-  VILLE
+  JARDIN
   PATIO
-  PISCINE
+  TOITS
+  MONUMENT
 }
 
 /// Catégorie de chambres vendue (Classique, Deluxe, Suite…).
@@ -85,7 +85,7 @@ model Room {
   floor       Int
   roomTypeId  Int
   roomType    RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Restrict)
-  view        RoomView @default(COUR)
+  view        RoomView @default(RUE)
   /// Accessible aux personnes à mobilité réduite
   accessible  Boolean  @default(false)
   smoking     Boolean  @default(false)
