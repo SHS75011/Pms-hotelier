@@ -6,8 +6,8 @@ import type { PlanRow, Wing } from "@prisma/client";
 
 export const BUILDING = {
   /** Dimensions de la cour intérieure (est-ouest, nord-sud) */
-  courtyardX: 10.6,
-  courtyardY: 9.2,
+  courtyardX: 9.5,
+  courtyardY: 7.2,
   /** Profondeur des chambres, de la porte (couloir) à la fenêtre */
   roomDepth: 4.2,
 };
