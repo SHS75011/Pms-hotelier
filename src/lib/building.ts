@@ -6,8 +6,8 @@ import type { PlanRow, Wing } from "@prisma/client";
 
 export const BUILDING = {
   /** Dimensions de la cour intérieure (est-ouest, nord-sud) */
-  courtyardX: 7.2,
-  courtyardY: 13.8,
+  courtyardX: 12.2,
+  courtyardY: 9,
   /** Profondeur des chambres, de la porte (couloir) à la fenêtre */
   roomDepth: 4.2,
 };
@@ -32,6 +32,8 @@ export type ItemInput<T> = {
   /** Profondeur (m), au plus la profondeur de l'aile */
   depth?: number;
   isExit?: boolean;
+  /** Élément à centrer dans sa rangée (noyau escalier + ascenseurs) */
+  centered?: boolean;
   label: string;
   data: T;
 };
@@ -83,8 +85,8 @@ type RowDef = {
   length: number;
   access: [number, number];
   windows: [number, number];
-  /** Où mettre la place restante : au début, au milieu ou à la fin de la rangée */
-  slack: "start" | "middle" | "end";
+  /** Où mettre la place restante dans la rangée */
+  slack: "start" | "middle" | "end" | "afterFirst" | "beforeLast";
 };
 
 export function buildingSize(corridor: number) {
@@ -104,7 +106,7 @@ export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): Floor
   // v depuis le couloir vers la fenêtre.
   const rows: Record<"OUEST" | "NORD" | "EST", Partial<Record<PlanRow, RowDef>>> = {
     OUEST: {
-      FACADE: { frame: (u, v) => ({ x: D - v, y: H - u }), length: H - D, access: [0, H - D], windows: [0, H - D], slack: "end" },
+      FACADE: { frame: (u, v) => ({ x: D - v, y: H - u }), length: H - D, access: [0, H - D], windows: [0, H - D], slack: "afterFirst" },
       COUR: { frame: (u, v) => ({ x: D + c + v, y: H - u }), length: H - T, access: [0, H - T], windows: [0, H - T], slack: "end" },
     },
     NORD: {
@@ -112,7 +114,7 @@ export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): Floor
       COUR: { frame: (u, v) => ({ x: D + c + u, y: D + c + v }), length: W - 2 * D - 2 * c, access: [0, W - 2 * D - 2 * c], windows: [D, D + X], slack: "middle" },
     },
     EST: {
-      FACADE: { frame: (u, v) => ({ x: W - D + v, y: D + u }), length: H - D, access: [0, H - D], windows: [0, H - D], slack: "start" },
+      FACADE: { frame: (u, v) => ({ x: W - D + v, y: D + u }), length: H - D, access: [0, H - D], windows: [0, H - D], slack: "beforeLast" },
       COUR: { frame: (u, v) => ({ x: W - D - c - v, y: T + u }), length: H - T, access: [0, H - T], windows: [0, H - T], slack: "start" },
     },
   };
@@ -155,29 +157,13 @@ export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): Floor
       const k = total > f.length + 1e-6 ? f.length / total : 1;
       if (k < 1) warnings.push(`Aile ${wing.toLowerCase()} ${where} : ${total.toFixed(1)} m à placer pour ${f.length.toFixed(1)} m disponibles, éléments réduits.`);
       const slack = Math.max(0, f.length - total * k);
-      const gapAfter = f.slack === "start" ? -1 : f.slack === "end" ? row.length - 1 : Math.max(0, Math.ceil(row.length / 2) - 1);
-      let u = 0;
-      const pushFiller = () => {
-        if (slack <= 0.05) return;
-        fillers.push({
-          key: `${wing}-${rowName}-gap`,
-          rect: rectFrom(f.frame, u, u + slack, 0, D),
-          frame: f.frame,
-          u0: u,
-          u1: u + slack,
-          label: slack >= 1.2 ? "Rangement" : "",
-        });
-        u += slack;
-      };
-      if (gapAfter === -1) pushFiller();
-      row.forEach((item, index) => {
+      const place = (item: ItemInput<T>, index: number, u0: number) => {
         const w = item.width * k;
-        const u0 = u;
-        const u1 = u + w;
+        const u1 = u0 + w;
         const depth = Math.min(D, item.depth ?? D);
         const lo = Math.max(u0, f.access[0]);
         const hi = Math.min(u1, f.access[1]);
-        if (hi - lo < MIN_DOOR) warnings.push(`${item.label} n'a pas d'accès au couloir (angle du bâtiment).`);
+        if (hi - lo < MIN_DOOR - 1e-6) warnings.push(`${item.label} n'a pas d'accès au couloir (angle du bâtiment).`);
         const doorU = hi > lo ? (lo + hi) / 2 : (u0 + u1) / 2;
         const door = f.frame(doorU, 0);
         const wl = Math.max(u0, f.windows[0]);
@@ -196,11 +182,52 @@ export function computeFloor<T>(inputs: ItemInput<T>[], corridor: number): Floor
           s: sOf(door),
           scaled: k < 1,
         });
-        u = u1;
-        if (index === gapAfter) pushFiller();
-      });
-      if (row.length === 0 && slack > 0.05) {
-        fillers.push({ key: `${wing}-${rowName}-empty`, rect: rectFrom(f.frame, 0, f.length, 0, D), frame: f.frame, u0: 0, u1: f.length, label: "" });
+        return u1;
+      };
+      const filler = (u0: number, u1: number, key: string) => {
+        if (u1 - u0 <= 0.05) return;
+        fillers.push({ key: `${wing}-${rowName}-${key}`, rect: rectFrom(f.frame, u0, u1, 0, D), frame: f.frame, u0, u1, label: u1 - u0 >= 1.2 ? "Libre" : "" });
+      };
+      const ci = row.findIndex((i) => i.centered);
+      if (ci >= 0) {
+        // Noyau centré : ce qui le précède part du début, ce qui le suit va jusqu'au bout.
+        let cj = ci;
+        while (cj + 1 < row.length && row[cj + 1].centered) cj++;
+        const before = row.slice(0, ci);
+        const block = row.slice(ci, cj + 1);
+        const after = row.slice(cj + 1);
+        const width = (list: ItemInput<T>[]) => list.reduce((s, i) => s + i.width * k, 0);
+        let u = 0;
+        before.forEach((item, i) => (u = place(item, i, u)));
+        const start = Math.max(u, Math.min((f.length - width(block)) / 2, f.length - width(block) - width(after)));
+        filler(u, start, "a");
+        u = start;
+        block.forEach((item, i) => (u = place(item, before.length + i, u)));
+        const afterStart = f.length - width(after);
+        filler(u, afterStart, "b");
+        u = Math.max(u, afterStart);
+        after.forEach((item, i) => (u = place(item, ci + block.length + i, u)));
+      } else if (row.length === 0) {
+        filler(0, f.length, "empty");
+      } else {
+        const gapAfter =
+          f.slack === "start" ? -1
+          : f.slack === "end" ? row.length - 1
+          : f.slack === "afterFirst" ? 0
+          : f.slack === "beforeLast" ? row.length - 2
+          : Math.max(0, Math.ceil(row.length / 2) - 1);
+        let u = 0;
+        if (gapAfter === -1) {
+          filler(u, u + slack, "gap");
+          u += slack;
+        }
+        row.forEach((item, index) => {
+          u = place(item, index, u);
+          if (index === gapAfter) {
+            filler(u, u + slack, "gap");
+            u += slack;
+          }
+        });
       }
     }
   }

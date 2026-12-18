@@ -111,7 +111,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       </section>
       <p className="mt-3 text-xs text-stone-500">
         Plan à l&apos;échelle : chaque chambre est dessinée avec sa surface réelle (profondeur 4,20 m de la porte à la fenêtre),
-        avec la salle de bain (SdB) côté couloir et le lit côté fenêtre. Pour déplacer une chambre, changez son aile ou son ordre dans sa fiche.
+        avec la salle de bain (SdB) côté fenêtre et le lit contre le mur du fond, chevets de chaque côté. Les zones en pointillé sont libres (non affectées). Pour déplacer une chambre, changez son aile ou son ordre dans sa fiche.
       </p>
 
       <section className="mt-6 grid gap-4 md:grid-cols-2">

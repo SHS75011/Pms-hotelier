@@ -111,6 +111,7 @@ export function FloorPlanSvg({
         width: s.planWidthCm / 100,
         depth: s.planDepthCm ? s.planDepthCm / 100 : undefined,
         isExit: s.isExit,
+        centered: s.planWing === "NORD" && s.planRow === "COUR" && (s.kind === "ESCALIER" || s.kind === "ASCENSEUR"),
         label: s.name,
         data: { type: "space", space: s },
       }),
@@ -141,92 +142,91 @@ export function FloorPlanSvg({
     const w = u1 - u0;
     const D = it.depthM;
     const suite = d.room.roomType.code === "SUI" || w >= 9;
-    const bw = suite ? 2.6 : Math.min(2.2, Math.max(1.6, w * 0.42));
-    const bd = 1.8;
     const leaf = 0.8;
     const [lo, hi] = it.access;
-    // Salles de bain en miroir d'une chambre à l'autre ; pour une chambre d'angle,
-    // l'entrée est forcément dans la partie qui touche le couloir.
-    let bathLeft = it.index % 2 === 0;
-    let b0 = bathLeft ? u0 : u1 - bw;
-    let b1 = bathLeft ? u0 + bw : u1;
-    let hinge = bathLeft ? b1 + 0.1 : b0 - 0.1;
-    const doorOk = (h: number, left: boolean) => (left ? h >= lo && h + leaf <= hi : h - leaf >= lo && h <= hi);
-    if (!doorOk(hinge, bathLeft)) {
-      if (lo > u0 + 0.5) {
-        bathLeft = true;
-        b1 = lo;
-        b0 = Math.max(u0, lo - bw);
-        hinge = lo + 0.05;
-      } else {
-        bathLeft = false;
-        b0 = hi;
-        b1 = Math.min(u1, hi + bw);
-        hinge = hi - 0.05;
-      }
-    }
-    // Lit : tête contre le mur opposé à la salle de bain, côté fenêtre.
+    // Entrée à un bout de la chambre (en miroir d'une chambre à l'autre), toujours sur
+    // la partie qui touche le couloir. La salle de bain est du même côté, mais contre
+    // la façade, pour avoir une fenêtre ; le lit est à l'autre bout.
+    const fitsEnd = u1 - 0.15 - leaf >= lo && u1 - 0.15 <= hi;
+    const fitsStart = u0 + 0.15 >= lo && u0 + 0.15 + leaf <= hi;
+    let atEnd = it.index % 2 === 0;
+    if (atEnd && !fitsEnd && fitsStart) atEnd = false;
+    if (!atEnd && !fitsStart && fitsEnd) atEnd = true;
+    const sgn = atEnd ? -1 : 1; // sens de la chambre depuis l'entrée
+    const edge = atEnd ? u1 : u0; // mur d'entrée
+    const far = atEnd ? u0 : u1; // mur du lit
+    let hinge = edge + sgn * 0.15;
+    if (atEnd ? !fitsEnd : !fitsStart) hinge = atEnd ? Math.min(hi, u1) - 0.1 : Math.max(lo, u0) + 0.1;
+    const bw = suite ? 2.6 : Math.min(2.2, Math.max(1.6, w * 0.4));
+    const bd = suite ? 2.4 : 2.0;
+    const bathA = edge;
+    const bathB = edge + sgn * bw;
+    // Lit : tête contre le mur du fond, centré dans la profondeur, avec de la place
+    // de chaque côté pour les chevets et pour circuler.
     const bedType = d.room.roomType.bedType;
     const bedW = bedType === "KING" || bedType === "KING_OR_TWIN" ? 1.8 : bedType === "QUEEN" ? 1.6 : bedType === "DOUBLE" ? 1.4 : bedType === "TWIN" ? 1.8 : 0.9;
     const bedL = 2.0;
-    const zone0 = bd + 0.3;
-    const zone1 = D - 0.2;
-    const bv0 = zone0 + Math.max(0, (zone1 - zone0 - bedW) / 2);
-    const bv1 = Math.min(zone1, bv0 + bedW);
-    const headAtEnd = (b0 + b1) / 2 < (u0 + u1) / 2;
-    const bedU0 = headAtEnd ? u1 - 0.08 - bedL : u0 + 0.08;
-    const bedU1 = bedU0 + bedL;
-    const pillowU0 = headAtEnd ? bedU1 - 0.45 : bedU0;
-    const pillowU1 = pillowU0 + 0.45;
+    const head = far - sgn * 0.05;
+    const foot = head - sgn * bedL;
+    const vc = D / 2;
+    const bv0 = vc - bedW / 2;
+    const bv1 = vc + bedW / 2;
     const twin = bedType === "TWIN";
-    // Porte : dans l'entrée, à côté de la salle de bain.
-    const sgn = bathLeft ? 1 : -1;
+    const nsU0 = head;
+    const nsU1 = head - sgn * 0.45;
+    // Salon : cloison pour les suites, canapé côté fenêtre quand il y a la place.
+    const partition = suite ? far - sgn * 4.4 : null;
+    const free0 = partition ?? foot;
+    const sofaRoom = Math.abs(bathB - free0) - 0.6;
+    const sofa = sofaRoom >= 1.8 ? [free0 - sgn * 0.3, free0 - sgn * (0.3 + Math.min(2.2, sofaRoom))] : null;
     const arc: [number, number][] = Array.from({ length: 7 }, (_, i) => {
-      const a = (Math.PI / 2) * (i / 6);
-      return [hinge + sgn * leaf * Math.cos(a), leaf * Math.sin(a)];
+      const ang = (Math.PI / 2) * (i / 6);
+      return [hinge - sgn * leaf * Math.cos(ang) * -1, leaf * Math.sin(ang)];
     });
-    const entranceMid = bathLeft ? (b1 + Math.min(u1, b1 + 3)) / 2 : (Math.max(u0, b0 - 3) + b0) / 2;
-    const label = P(frame(suite ? (bathLeft ? b1 + 1.6 : b0 - 1.6) : entranceMid, bd * 0.55));
+    const labelU = (foot + bathB) / 2;
+    const label = P(frame(Math.abs(foot - bathB) > 1 ? labelU : (u0 + u1) / 2, 1.15));
     const out = mode === "pms" ? d.color : { fill: "#ffffff", stroke: WALL, text: "#1c1917" };
     const [wl, wh] = it.windows ?? [0, 0];
     const glassWall = d.room.features.some((f) => /verri[eè]re/i.test(f));
-    const windows = it.windows ? (glassWall ? 1 : Math.max(1, Math.round((wh - wl) / 2.8))) : 0;
+    const windows = it.windows ? (glassWall ? 1 : Math.max(1, Math.round((wh - wl) / 2.4))) : 0;
     const terrace = d.room.features.some((f) => f.toLowerCase().startsWith("terrasse"));
+    const lo2 = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const;
+    const [b0, b1] = lo2(bathA, bathB);
+    const [bed0, bed1] = lo2(head, foot);
+    const [p0, p1] = lo2(head, head - sgn * 0.45);
+    const [n0, n1] = lo2(nsU0, nsU1);
     const body = (
       <g>
         <polygon points={rectLocal(frame, u0, u1, 0, D)} fill={d.room.active || mode === "evacuation" ? out.fill : "#f5f5f4"} stroke={WALL} strokeWidth={1.6} />
-        {/* Salle de bain */}
-        <polygon points={rectLocal(frame, b0, b1, 0, bd)} fill="#e0f2fe" stroke="#0369a1" strokeWidth={0.9} />
-        <text {...(() => { const p = P(frame((b0 + b1) / 2, bd / 2)); return { x: p.x, y: p.y + 3 }; })()} textAnchor="middle" fontSize={8} fill="#0369a1">SdB</text>
-        {/* Lit(s) */}
+        {/* Salle de bain, côté fenêtre */}
+        <polygon points={rectLocal(frame, b0, b1, D - bd, D)} fill="#e0f2fe" stroke="#0369a1" strokeWidth={0.9} />
+        <text {...(() => { const p = P(frame((b0 + b1) / 2, D - bd / 2)); return { x: p.x, y: p.y + 3 }; })()} textAnchor="middle" fontSize={8} fill="#0369a1">SdB</text>
+        {/* Lit et chevets */}
         {twin ? (
           <>
-            <polygon points={rectLocal(frame, bedU0, bedU1, bv0, bv0 + 0.85)} fill="#fff" stroke="#57534e" strokeWidth={0.9} />
-            <polygon points={rectLocal(frame, bedU0, bedU1, bv1 - 0.85, bv1)} fill="#fff" stroke="#57534e" strokeWidth={0.9} />
+            <polygon points={rectLocal(frame, bed0, bed1, bv0, bv0 + 0.85)} fill="#fff" stroke="#57534e" strokeWidth={0.9} />
+            <polygon points={rectLocal(frame, bed0, bed1, bv1 - 0.85, bv1)} fill="#fff" stroke="#57534e" strokeWidth={0.9} />
           </>
         ) : (
-          <polygon points={rectLocal(frame, bedU0, bedU1, bv0, bv1)} fill="#fff" stroke="#57534e" strokeWidth={0.9} />
+          <polygon points={rectLocal(frame, bed0, bed1, bv0, bv1)} fill="#fff" stroke="#57534e" strokeWidth={0.9} />
         )}
-        <polygon points={rectLocal(frame, pillowU0, pillowU1, bv0 + 0.1, bv1 - 0.1)} fill="#e7e5e4" stroke="#78716c" strokeWidth={0.6} />
-        {/* Coin salon pour les grandes chambres */}
-        {w >= 6.5 && (
-          <polygon
-            points={rectLocal(frame, headAtEnd ? u0 + 0.3 : u1 - 2.1, headAtEnd ? u0 + 2.1 : u1 - 0.3, D - 1.0, D - 0.2)}
-            fill="#f5f5f4"
-            stroke="#a8a29e"
-            strokeWidth={0.8}
-          />
+        <polygon points={rectLocal(frame, p0, p1, bv0 + 0.1, bv1 - 0.1)} fill="#e7e5e4" stroke="#78716c" strokeWidth={0.6} />
+        <polygon points={rectLocal(frame, n0, n1, bv0 - 0.5, bv0 - 0.05)} fill="#f5f5f4" stroke="#a8a29e" strokeWidth={0.7} />
+        <polygon points={rectLocal(frame, n0, n1, bv1 + 0.05, bv1 + 0.5)} fill="#f5f5f4" stroke="#a8a29e" strokeWidth={0.7} />
+        {partition !== null && (
+          <line {...line(frame, [partition, 0.9], [partition, D])} stroke={WALL} strokeWidth={1.2} />
         )}
-        {suite && (
-          <line {...line(frame, [(u0 + u1) / 2, bd + 0.2], [(u0 + u1) / 2, D - 1.4])} stroke={WALL} strokeWidth={1.2} />
-        )}
+        {sofa && (() => {
+          const [s0, s1] = lo2(sofa[0], sofa[1]);
+          return <polygon points={rectLocal(frame, s0, s1, D - 0.85, D - 0.1)} fill="#f5f5f4" stroke="#a8a29e" strokeWidth={0.8} />;
+        })()}
         {/* Porte */}
         <line {...line(frame, [hinge, 0], [hinge, leaf])} stroke={WALL} strokeWidth={1} />
         <polyline points={poly(frame, arc)} fill="none" stroke="#a8a29e" strokeWidth={0.8} strokeDasharray="2 2" />
-        {/* Fenêtres */}
+        {/* Fenêtres (y compris celle de la salle de bain) */}
         {Array.from({ length: windows }, (_, i) => {
           const c = wl + ((wh - wl) * (i + 0.5)) / windows;
-          const half = glassWall ? (wh - wl) / 2 - 0.2 : 0.6;
+          const half = glassWall ? (wh - wl) / 2 - 0.2 : 0.55;
           return <line key={i} {...line(frame, [c - half, D], [c + half, D])} stroke="#38bdf8" strokeWidth={glassWall ? 6 : 4} />;
         })}
         <text x={label.x} y={label.y - (mode === "pms" ? 2 : -4)} textAnchor="middle" fontSize={13} fontWeight={600} fill={out.text}>
@@ -258,7 +258,7 @@ export function FloorPlanSvg({
     const body = (
       <g>
         {D < BUILDING.roomDepth - 0.05 && (
-          <polygon points={rectLocal(frame, u0, u1, D, BUILDING.roomDepth)} fill="url(#hatch)" stroke={WALL} strokeWidth={1} />
+          <polygon points={rectLocal(frame, u0, u1, D, BUILDING.roomDepth)} fill="#d6d3d1" stroke={WALL} strokeWidth={1} />
         )}
         <polygon points={rectLocal(frame, u0, u1, 0, D)} fill={col.fill} stroke={exit ? GREEN : WALL} strokeWidth={exit ? 2.6 : 1.4} />
         {s.kind === "ESCALIER" &&
@@ -348,12 +348,12 @@ export function FloorPlanSvg({
         return centreSpace && mode === "pms" ? <a href={`/plans/espaces/${centreSpace.id}`}>{t}</a> : <g>{t}</g>;
       })()}
 
-      {/* Vides et rangements */}
+      {/* Surfaces libres (non affectées) */}
       {g.fillers.map((f) => {
         const r = R(f.rect);
         return (
           <g key={f.key}>
-            <rect {...r} fill="url(#hatch)" stroke={WALL} strokeWidth={1.2} />
+            <rect {...r} fill="#ffffff" stroke={WALL} strokeWidth={1.2} strokeDasharray="5 3" />
             {f.label && r.width >= 60 && (
               <text x={r.x + r.width / 2} y={r.y + r.height / 2 + 3} textAnchor="middle" fontSize={9} fill="#78716c">{f.label}</text>
             )}
@@ -428,7 +428,7 @@ export function FloorPlanSvg({
 export function planWarnings(rooms: PlanRoom[], spaces: PlanSpace[], corridorWidthCm: number): string[] {
   const inputs: ItemInput<null>[] = [
     ...rooms.map((r) => ({ key: `r${r.id}`, wing: r.planWing, row: r.planRow, order: r.planOrder, width: (r.sizeM2 ?? r.roomType.sizeM2 ?? 20) / BUILDING.roomDepth, label: `Chambre ${r.number}`, data: null })),
-    ...spaces.map((s) => ({ key: `s${s.id}`, wing: s.planWing, row: s.planRow, order: s.planOrder, width: s.planWidthCm / 100, depth: s.planDepthCm ? s.planDepthCm / 100 : undefined, isExit: s.isExit, label: s.name, data: null })),
+    ...spaces.map((s) => ({ key: `s${s.id}`, wing: s.planWing, row: s.planRow, order: s.planOrder, width: s.planWidthCm / 100, depth: s.planDepthCm ? s.planDepthCm / 100 : undefined, isExit: s.isExit, centered: s.planWing === "NORD" && s.planRow === "COUR" && (s.kind === "ESCALIER" || s.kind === "ASCENSEUR"), label: s.name, data: null })),
   ];
   return computeFloor(inputs, corridorWidthCm / 100).warnings;
 }

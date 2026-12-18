@@ -95,42 +95,42 @@ async function main() {
   // l'ordre de passage (ou « CODE#numéro ») ; sinon c'est un local.
   type Slot = string;
   type RowKey = "OUEST_COUR" | "OUEST_FACADE" | "NORD_FACADE" | "EST_FACADE" | "EST_COUR";
-  const walk: RowKey[] = ["OUEST_COUR", "OUEST_FACADE", "NORD_FACADE", "EST_FACADE", "EST_COUR"];
+  const walk: RowKey[] = ["OUEST_FACADE", "OUEST_COUR", "NORD_FACADE", "EST_COUR", "EST_FACADE"];
   const floors: Record<number, Partial<Record<RowKey, Slot[]>>> = {
     1: {
-      OUEST_COUR: ["CLA", "SUP", "office"],
-      OUEST_FACADE: ["secours", "CLA", "CLA", "CLA"],
-      NORD_FACADE: ["SUP", "CLA", "SUP", "CLA", "SUP"],
+      OUEST_FACADE: ["secours", "CLA", "SUP"],
+      OUEST_COUR: ["CLA", "CLA"],
+      NORD_FACADE: ["SUP", "SUP", "CLA", "CLA", "SUP", "SUP"],
+      EST_COUR: ["CLA", "CLA"],
       EST_FACADE: ["SUP", "CLA", "secours"],
-      EST_COUR: ["lingerie", "CLA", "SUP"],
     },
     3: {
-      OUEST_COUR: ["CLA", "SUP", "office"],
-      OUEST_FACADE: ["secours", "CLA", "CLA", "CLA"],
-      NORD_FACADE: ["SUP", "CLA", "CLA", "CLA", "SUP"],
-      EST_FACADE: ["lingerie", "SUI", "secours"],
-      EST_COUR: ["CLA", "SUP"],
+      OUEST_FACADE: ["secours", "CLA", "SUP"],
+      OUEST_COUR: ["CLA", "CLA"],
+      NORD_FACADE: ["SUP", "CLA", "SUI", "CLA", "SUP"],
+      EST_COUR: ["CLA", "CLA"],
+      EST_FACADE: ["SUP", "CLA", "secours"],
     },
     4: {
-      OUEST_COUR: ["SUP", "SUP"],
-      OUEST_FACADE: ["secours", "DLX", "DLX"],
-      NORD_FACADE: ["DLX", "SUP", "SUP", "DLX"],
-      EST_FACADE: ["SUP", "office", "secours"],
-      EST_COUR: ["lingerie"],
+      OUEST_FACADE: ["secours", "SUP", "SUP"],
+      OUEST_COUR: ["DLX"],
+      NORD_FACADE: ["DLX", "SUP", "DLX", "DLX"],
+      EST_COUR: ["SUP"],
+      EST_FACADE: ["SUP", "secours"],
     },
     5: {
+      OUEST_FACADE: ["secours", "DLX"],
       OUEST_COUR: ["EXE"],
-      OUEST_FACADE: ["secours", "DLX", "DLX"],
-      NORD_FACADE: ["EXE", "office", "DLX", "EXE"],
-      EST_FACADE: ["DLX", "lingerie", "secours"],
+      NORD_FACADE: ["EXE", "DLX", "DLX", "EXE"],
       EST_COUR: ["DLX"],
+      EST_FACADE: ["DLX", "secours"],
     },
     6: {
+      OUEST_FACADE: ["secours", "SUI#607"],
       OUEST_COUR: ["EXE#601"],
-      OUEST_FACADE: ["secours", "rangement", "SUI#607"],
-      NORD_FACADE: ["SUI#606", "office", "SUI#605"],
-      EST_FACADE: ["EXE#602", "EXE#603", "secours"],
-      EST_COUR: ["EXE#604"],
+      NORD_FACADE: ["SUI#606", "EXE#602", "SUI#605"],
+      EST_COUR: ["EXE#603"],
+      EST_FACADE: ["EXE#604", "secours"],
     },
   };
   floors[2] = floors[1];
@@ -139,7 +139,7 @@ async function main() {
     ["101", "102"], ["113", "114"],
     ["201", "202"], ["213", "214"],
     ["301", "302"], ["312", "313"],
-    ["405", "406"],
+    ["404", "405"],
     ["505", "506"],
     ["606", "607"],
   ];
@@ -149,9 +149,9 @@ async function main() {
     connectedTo[y] = x;
   }
   const specifics: Record<string, { accessible?: boolean; features?: string[]; notes?: string; active?: boolean; view?: RoomView; sizeM2?: number }> = {
+    "103": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"] },
     "104": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"] },
-    "105": { accessible: true, features: ["Douche accessible PMR", "Barres d'appui"] },
-    "311": { sizeM2: 50, features: ["Grande verrière d'atelier sur toute la façade"], notes: "Suite signature du 3e : verrière de style atelier, très lumineuse." },
+    "307": { sizeM2: 50, features: ["Grande verrière d'atelier sur toute la façade"], notes: "Suite signature du 3e : verrière de style atelier, très lumineuse." },
     "208": { notes: "Rénovation de la salle de bain jusqu'à fin janvier.", active: false },
     "503": { features: ["Balcon filant"], view: "MONUMENT" },
     "505": { features: ["Balcon filant"], view: "MONUMENT" },
@@ -213,65 +213,67 @@ async function main() {
     }
   }
 
-  // Noyau central, côté cour de l'aile nord, sur chaque niveau : escalier central,
-  // ascenseur clients (6 personnes) et petit ascenseur de service. Les deux angles
-  // intérieurs, sans fenêtre, accueillent des locaux.
-  const corners: Record<number, [string, SpaceKind, string, SpaceKind]> = {
-    [-1]: ["Placard technique", "TECHNIQUE", "Rangement", "RANGEMENT"],
-    0: ["Toilettes clients", "ACCUEIL", "Rangement", "RANGEMENT"],
-  };
+  // Côté cour de l'aile nord, sur chaque niveau : escalier central, ascenseur clients
+  // (6 personnes) et petit ascenseur de service, centrés. Dans l'angle intérieur, sans
+  // fenêtre : les petits locaux de l'étage (lingerie 5 m², rangement 4 m², placard
+  // technique de moins de 1 m² contre la gaine).
+  const tech = (floor: number, order: number): SpaceSeed => ({ floor, name: "Placard technique", kind: "TECHNIQUE", planWing: "NORD", planRow: "COUR", planOrder: order, planWidthCm: 90, planDepthCm: 100, notes: "0,9 m², contre la gaine technique." });
   for (let floor = -1; floor <= 6; floor++) {
-    const [left, leftKind, right, rightKind] = corners[floor] ?? ["Réserve linge et produits", "RANGEMENT", "Placard technique et rangement", "TECHNIQUE"];
+    if (floor >= 1) {
+      spaces.push(
+        { floor, name: "Lingerie d'étage", kind: "RANGEMENT", planWing: "NORD", planRow: "COUR", planOrder: 1, planWidthCm: 120, notes: "5 m²." },
+        { floor, name: "Rangement", kind: "RANGEMENT", planWing: "NORD", planRow: "COUR", planOrder: 2, planWidthCm: 95, notes: "4 m²." },
+        tech(floor, 3),
+      );
+    } else if (floor === 0) {
+      spaces.push({ floor, name: "Toilettes clients", kind: "ACCUEIL", planWing: "NORD", planRow: "COUR", planOrder: 1, planWidthCm: 300 }, tech(floor, 3));
+    } else {
+      spaces.push(tech(floor, 3));
+    }
     spaces.push(
-      { floor, name: left, kind: leftKind, planWing: "NORD", planRow: "COUR", planOrder: 10, planWidthCm: 425 },
       { floor, name: "Escalier central", kind: "ESCALIER", planWing: "NORD", planRow: "COUR", planOrder: 20, planWidthCm: 320, planDepthCm: 360, isExit: floor !== 0, passageWidthCm: 140, notes: floor === 0 ? "Au rez-de-chaussée, on sort par le hall et l'entrée principale." : "" },
       { floor, name: "Ascenseur (6 pers.)", kind: "ASCENSEUR", planWing: "NORD", planRow: "COUR", planOrder: 30, planWidthCm: 220, planDepthCm: 240 },
       { floor, name: "Ascenseur de service", kind: "ASCENSEUR", planWing: "NORD", planRow: "COUR", planOrder: 40, planWidthCm: 170, planDepthCm: 200, notes: "Réservé principalement au personnel." },
-      { floor, name: right, kind: rightKind, planWing: "NORD", planRow: "COUR", planOrder: 50, planWidthCm: 425 },
     );
   }
   // Rez-de-chaussée : la cour est couverte d'une verrière rétractable et accueille la
   // salle du petit-déjeuner ; la salle modulable et la cuisine donnent dessus.
   spaces.push(
-    { floor: 0, name: "Back-office réception", kind: "BUREAU", planWing: "NORD", planOrder: 10, planWidthCm: 520 },
-    { floor: 0, name: "Réception", kind: "ACCUEIL", planWing: "NORD", planOrder: 20, planWidthCm: 500 },
-    { floor: 0, name: "Entrée principale", kind: "SORTIE", planWing: "NORD", planOrder: 30, planWidthCm: 300, isExit: true, passageWidthCm: 160 },
-    { floor: 0, name: "Lobby", kind: "ACCUEIL", planWing: "NORD", planOrder: 40, planWidthCm: 1360 },
+    { floor: 0, name: "Réception", kind: "ACCUEIL", planWing: "NORD", planOrder: 10, planWidthCm: 520 },
+    { floor: 0, name: "Entrée principale", kind: "SORTIE", planWing: "NORD", planOrder: 20, planWidthCm: 300, isExit: true, passageWidthCm: 160 },
+    { floor: 0, name: "Lobby", kind: "ACCUEIL", planWing: "NORD", planOrder: 30, planWidthCm: 1700 },
+    { floor: 0, name: "Bar", kind: "RESTAURATION", planWing: "NORD", planOrder: 40, planWidthCm: 660 },
     { floor: 0, name: "Escalier de secours ouest · sortie rue", kind: "ESCALIER", planWing: "OUEST", planOrder: 10, planWidthCm: 260, isExit: true, passageWidthCm: 90, notes: "Donne directement sur la rue." },
-    { floor: 0, name: "Bagagerie", kind: "RANGEMENT", planWing: "OUEST", planOrder: 15, planWidthCm: 400 },
-    { floor: 0, name: "Rangement", kind: "RANGEMENT", planWing: "OUEST", planOrder: 20, planWidthCm: 700 },
-    { floor: 0, name: "Placard technique", kind: "TECHNIQUE", planWing: "OUEST", planOrder: 30, planWidthCm: 120 },
-    { floor: 0, name: "Bureau du directeur", kind: "BUREAU", planWing: "OUEST", planOrder: 40, planWidthCm: 460 },
-    { floor: 0, name: "Salle modulable", kind: "RESTAURATION", planWing: "OUEST", planRow: "COUR", planOrder: 10, planWidthCm: 1380, notes: "S'ouvre sur la salle du petit-déjeuner pour l'agrandir, ou sert de salle de réunion." },
-    { floor: 0, name: "Bar", kind: "RESTAURATION", planWing: "EST", planOrder: 10, planWidthCm: 900 },
-    { floor: 0, name: "Réserve du bar", kind: "RANGEMENT", planWing: "EST", planOrder: 20, planWidthCm: 300 },
-    { floor: 0, name: "Rangement", kind: "RANGEMENT", planWing: "EST", planOrder: 30, planWidthCm: 480 },
-    { floor: 0, name: "Cuisine petit-déjeuner", kind: "RESTAURATION", planWing: "EST", planRow: "COUR", planOrder: 10, planWidthCm: 800, notes: "Donne directement sur la salle du petit-déjeuner." },
-    { floor: 0, name: "Réserve cuisine", kind: "RANGEMENT", planWing: "EST", planRow: "COUR", planOrder: 20, planWidthCm: 320 },
-    { floor: 0, name: "Plonge", kind: "RESTAURATION", planWing: "EST", planRow: "COUR", planOrder: 30, planWidthCm: 260 },
+    { floor: 0, name: "Bagagerie", kind: "RANGEMENT", planWing: "OUEST", planOrder: 20, planWidthCm: 300 },
+    { floor: 0, name: "Bureau du directeur", kind: "BUREAU", planWing: "OUEST", planOrder: 30, planWidthCm: 460 },
+    { floor: 0, name: "Back-office réception", kind: "BUREAU", planWing: "OUEST", planOrder: 40, planWidthCm: 440 },
+    { floor: 0, name: "Salle modulable", kind: "RESTAURATION", planWing: "OUEST", planRow: "COUR", planOrder: 10, planWidthCm: 900, notes: "S'ouvre sur la salle du petit-déjeuner pour l'agrandir, ou sert de salle de réunion." },
+    { floor: 0, name: "Cuisine petit-déjeuner", kind: "RESTAURATION", planWing: "EST", planRow: "COUR", planOrder: 10, planWidthCm: 640, notes: "Donne directement sur la salle du petit-déjeuner." },
+    { floor: 0, name: "Plonge", kind: "RESTAURATION", planWing: "EST", planRow: "COUR", planOrder: 20, planWidthCm: 260 },
+    { floor: 0, name: "Réserve du bar", kind: "RANGEMENT", planWing: "EST", planOrder: 10, planWidthCm: 300 },
+    { floor: 0, name: "Réserve cuisine", kind: "RANGEMENT", planWing: "EST", planOrder: 20, planWidthCm: 300 },
+    { floor: 0, name: "Local poubelles et livraisons", kind: "PERSONNEL", planWing: "EST", planOrder: 30, planWidthCm: 600 },
     { floor: 0, name: "Escalier de secours est · sortie rue", kind: "ESCALIER", planWing: "EST", planOrder: 40, planWidthCm: 260, isExit: true, passageWidthCm: 90, notes: "Donne directement sur la rue." },
     { floor: 0, name: "Salle du petit-déjeuner (sous verrière rétractable)", kind: "RESTAURATION", planWing: "NORD", planRow: "CENTRE", planOrder: 0, planWidthCm: 0, notes: "Ancienne cour intérieure, couverte d'une verrière rétractable." },
   );
   // Sous-sol : la piscine est sous la cour, les cabines de massage à côté.
   spaces.push(
     { floor: -1, name: "Vestiaire du personnel 1", kind: "PERSONNEL", planWing: "NORD", planOrder: 10, planWidthCm: 520 },
-    { floor: -1, name: "Vestiaire du personnel 2", kind: "PERSONNEL", planWing: "NORD", planOrder: 20, planWidthCm: 450 },
-    { floor: -1, name: "Salle de repos et repas du personnel", kind: "PERSONNEL", planWing: "NORD", planOrder: 30, planWidthCm: 800 },
-    { floor: -1, name: "Bureau de la gouvernante", kind: "BUREAU", planWing: "NORD", planOrder: 40, planWidthCm: 400 },
-    { floor: -1, name: "Réserve gouvernante", kind: "RANGEMENT", planWing: "NORD", planOrder: 50, planWidthCm: 510 },
+    { floor: -1, name: "Vestiaire du personnel 2", kind: "PERSONNEL", planWing: "NORD", planOrder: 20, planWidthCm: 520 },
+    { floor: -1, name: "Salle de repos et repas du personnel", kind: "PERSONNEL", planWing: "NORD", planOrder: 30, planWidthCm: 860 },
+    { floor: -1, name: "Bureau de la gouvernante", kind: "BUREAU", planWing: "NORD", planOrder: 40, planWidthCm: 360 },
+    { floor: -1, name: "Réserve gouvernante", kind: "RANGEMENT", planWing: "NORD", planOrder: 50, planWidthCm: 400 },
+    { floor: -1, name: "Économat", kind: "RANGEMENT", planWing: "NORD", planOrder: 60, planWidthCm: 520 },
     { floor: -1, name: "Escalier de secours ouest", kind: "ESCALIER", planWing: "OUEST", planOrder: 10, planWidthCm: 260, isExit: true, passageWidthCm: 90 },
-    { floor: -1, name: "Économat", kind: "RANGEMENT", planWing: "OUEST", planOrder: 20, planWidthCm: 600 },
-    { floor: -1, name: "Rangement", kind: "RANGEMENT", planWing: "OUEST", planOrder: 30, planWidthCm: 1080 },
-    { floor: -1, name: "Cabine de massage 1", kind: "BIEN_ETRE", planWing: "OUEST", planRow: "COUR", planOrder: 10, planWidthCm: 560 },
-    { floor: -1, name: "Cabine de massage 2", kind: "BIEN_ETRE", planWing: "OUEST", planRow: "COUR", planOrder: 20, planWidthCm: 560 },
-    { floor: -1, name: "Vestiaire piscine", kind: "BIEN_ETRE", planWing: "OUEST", planRow: "COUR", planOrder: 30, planWidthCm: 260 },
-    { floor: -1, name: "Local technique (chaufferie, ventilation)", kind: "TECHNIQUE", planWing: "EST", planOrder: 10, planWidthCm: 600 },
-    { floor: -1, name: "Réserve", kind: "RANGEMENT", planWing: "EST", planOrder: 20, planWidthCm: 400 },
-    { floor: -1, name: "Rangement", kind: "RANGEMENT", planWing: "EST", planOrder: 30, planWidthCm: 680 },
-    { floor: -1, name: "Escalier de secours est", kind: "ESCALIER", planWing: "EST", planOrder: 40, planWidthCm: 260, isExit: true, passageWidthCm: 90 },
-    { floor: -1, name: "Local technique piscine", kind: "TECHNIQUE", planWing: "EST", planRow: "COUR", planOrder: 10, planWidthCm: 450 },
-    { floor: -1, name: "Lingerie", kind: "PERSONNEL", planWing: "EST", planRow: "COUR", planOrder: 20, planWidthCm: 670 },
-    { floor: -1, name: "Rangement", kind: "RANGEMENT", planWing: "EST", planRow: "COUR", planOrder: 30, planWidthCm: 260 },
+    { floor: -1, name: "Local technique (chaufferie, ventilation)", kind: "TECHNIQUE", planWing: "OUEST", planOrder: 20, planWidthCm: 600 },
+    { floor: -1, name: "Lingerie", kind: "PERSONNEL", planWing: "OUEST", planOrder: 30, planWidthCm: 600 },
+    { floor: -1, name: "Cabine de massage 1", kind: "BIEN_ETRE", planWing: "OUEST", planRow: "COUR", planOrder: 10, planWidthCm: 450 },
+    { floor: -1, name: "Cabine de massage 2", kind: "BIEN_ETRE", planWing: "OUEST", planRow: "COUR", planOrder: 20, planWidthCm: 450 },
+    { floor: -1, name: "Vestiaire piscine", kind: "BIEN_ETRE", planWing: "EST", planRow: "COUR", planOrder: 10, planWidthCm: 450 },
+    { floor: -1, name: "Local technique piscine", kind: "TECHNIQUE", planWing: "EST", planRow: "COUR", planOrder: 20, planWidthCm: 450 },
+    { floor: -1, name: "Réserve", kind: "RANGEMENT", planWing: "EST", planOrder: 10, planWidthCm: 400 },
+    { floor: -1, name: "Sanitaires du personnel", kind: "PERSONNEL", planWing: "EST", planOrder: 20, planWidthCm: 800 },
+    { floor: -1, name: "Escalier de secours est", kind: "ESCALIER", planWing: "EST", planOrder: 30, planWidthCm: 260, isExit: true, passageWidthCm: 90 },
     { floor: -1, name: "Piscine", kind: "BIEN_ETRE", planWing: "NORD", planRow: "CENTRE", planOrder: 0, planWidthCm: 0, notes: "Sous la cour intérieure." },
   );
   await prisma.space.createMany({
